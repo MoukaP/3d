@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D Studio — Optimalizované šoupání prstem</title>
+  <style>
+    /* === 1. ČISTÝ BÍLO-ČERNÝ / BÍLO-MODRÝ DESIGN === */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #f8fafc;
+      color: #0f172a;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      touch-action: none;
+    }
+
+    #canvas-wrap {
+      position: fixed;
+      inset: 0;
+    }
+
+    .top-bar {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .pill {
+      pointer-events: auto;
+      background: rgba(255, 255, 255, 0.95);
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #2563eb;
+      flex-shrink: 0;
+    }
+
+    .ignore-active .status-dot {
+      background: #0f172a;
+    }
+
+    button {
+      background: #ffffff;
+      color: #0f172a;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 9px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    button:active {
+      transform: scale(0.97);
+      background: #e2e8f0;
+    }
+
+    button.accent {
+      background: #2563eb;
+      border-color: #1d4ed8;
+      color: #ffffff;
+    }
+
+    button.warn-toggle.active {
+      background: #0f172a;
+      border-color: #0f172a;
+      color: #ffffff;
+    }
+
+    button.danger {
+      background: #ffffff;
+      border-color: #0f172a;
+      color: #0f172a;
+    }
+
+    .axis-hud {
+      position: fixed;
+      top: 58px;
+      left: 10px;
+      z-index: 15;
+      background: rgba(255, 255, 255, 0.93);
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 11px;
+      line-height: 1.45;
+      color: #0f172a;
+      pointer-events: none;
+    }
+    .ax-x { color: #dc2626; font-weight: 800; }
+    .ax-y { color: #16a34a; font-weight: 800; }
+    .ax-z { color: #2563eb; font-weight: 800; }
+
+    .bottom-dock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 25;
+      background: rgba(255, 255, 255, 0.98);
+      border-top: 1.5px solid #cbd5e1;
+      padding-bottom: env(safe-area-inset-bottom);
+      box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.07);
+    }
+
+    .panel {
+      display: none;
+      padding: 10px 12px 6px;
+      max-height: 45vh;
+      overflow-y: auto;
+    }
+
+    .panel.active {
+      display: block;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      gap: 8px;
+    }
+
+    .panel-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #475569;
+      font-weight: 800;
+    }
+
+    .snap-group {
+      display: flex;
+      gap: 4px;
+    }
+
+    .snap-btn {
+      padding: 5px 8px;
+      font-size: 11px;
+      border-radius: 7px;
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+
+    .snap-btn.active {
+      background: #2563eb;
+      border-color: #1d4ed8;
+      color: #ffffff;
+    }
+
+    .shape-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .metric-row {
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 11px;
+      padding: 7px 8px;
+      margin-bottom: 7px;
+      display: grid;
+      grid-template-columns: 22px 1fr auto;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .axis-badge {
+      font-weight: 800;
+      font-size: 13px;
+      text-align: center;
+    }
+
+    .scrub-area {
+      padding: 4px 7px;
+      border-radius: 8px;
+      background: #ffffff;
+      border: 1.5px dashed #94a3b8;
+      cursor: ns-resize;
+      touch-action: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .scrub-area:active {
+      border-color: #2563eb;
+      background: #eff6ff;
+    }
+
+    .val-main {
+      font-size: 13px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .val-sub {
+      font-size: 10px;
+      color: #64748b;
+    }
+
+    .step-controls {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .step-btn {
+      padding: 6px 7px;
+      font-size: 11px;
+      border-radius: 7px;
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+      color: #0f172a;
+      min-width: 40px;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-top: 1.5px solid #cbd5e1;
+      background: #ffffff;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      border-radius: 0;
+      padding: 12px 6px;
+      font-size: 12px;
+      color: #64748b;
+    }
+
+    .tab-btn.active {
+      color: #2563eb;
+      background: #eff6ff;
+      box-shadow: inset 0 -2.5px 0 #2563eb;
+    }
+
+    .hint-locked {
+      font-size: 12px;
+      font-weight: 600;
+      color: #0f172a;
+      background: #e2e8f0;
+      padding: 6px 12px;
+      display: none;
+    }
+
+    .ignore-active .hint-locked {
+      display: block;
+    }
+
+    #error-banner {
+      display: none;
+      position: fixed;
+      top: 110px;
+      left: 12px;
+      right: 12px;
+      z-index: 99;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+  <div id="error-banner"></div>
+
+  <div class="top-bar">
+    <div class="pill">
+      <span class="status-dot"></span>
+      <span id="selected-label">Načítám...</span>
+    </div>
+
+    <div class="pill">
+      <button class="warn-toggle" id="btn-ignore-model">Ignorovat model</button>
+      <button id="btn-reset-cam">Pohled</button>
+      <button class="danger" id="btn-delete">Smazat</button>
+    </div>
+  </div>
+
+  <div class="axis-hud">
+    <div><span class="ax-x">X</span> — vlevo / vpravo</div>
+    <div><span class="ax-y">Y</span> — nahoru / dolů</div>
+    <div><span class="ax-z">Z</span> — hloubka</div>
+    <div id="grid-zoom-info" style="color:#2563eb; font-weight:700; margin-top:3px;">Mřížka: 1 cm</div>
+  </div>
+
+  <div class="bottom-dock">
+    <div class="hint-locked">
+      Režim „Ignorovat model“ je zapnutý — kamera se hýbe volně, model je zamčený.
+    </div>
+
+    <div class="panel active" id="panel-shapes">
+      <div class="panel-header">
+        <span class="panel-title">Dotkni se tvaru a šoupej • 1 = 1 mm</span>
+      </div>
+      <div class="shape-grid">
+        <button class="accent" id="add-box">+ Krychle</button>
+        <button class="accent" id="add-cyl">+ Válec</button>
+        <button class="accent" id="add-sphere">+ Koule</button>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-size">
+      <div class="panel-header">
+        <span class="panel-title">Rozměry (tah nahoru/dolů)</span>
+        <div class="snap-group" id="size-snap-group">
+          <button class="snap-btn active" data-snap="1">1 mm</button>
+          <button class="snap-btn" data-snap="10">1 cm</button>
+          <button class="snap-btn" data-snap="0">Volně</button>
+        </div>
+      </div>
+      <div id="size-rows"></div>
+    </div>
+
+    <div class="panel" id="panel-pos">
+      <div class="panel-header">
+        <span class="panel-title">Pozice (tah nahoru/dolů)</span>
+        <div class="snap-group" id="pos-snap-group">
+          <button class="snap-btn active" data-snap="1">1 mm</button>
+          <button class="snap-btn" data-snap="10">1 cm</button>
+          <button class="snap-btn" data-snap="0">Volně</button>
+        </div>
+      </div>
+      <div id="pos-rows"></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="panel-shapes">Tvary</button>
+      <button class="tab-btn" data-tab="panel-size">Rozměry</button>
+      <button class="tab-btn" data-tab="panel-pos">Pozice</button>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    (function () {
+      const errBanner = document.getElementById('error-banner');
+      function showError(msg) {
+        errBanner.style.display = 'block';
+        errBanner.textContent = msg;
+      }
+
+      if (typeof THREE === 'undefined') {
+        showError('Nepodařilo se načíst knihovnu Three.js.');
+        return;
+      }
+
+      /* === 2. OPTIMALIZOVANÁ SCÉNA PRO MOBIL (BÍLO-ČERNÁ / BÍLO-MODRÁ) === */
+      const wrap = document.getElementById('canvas-wrap');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xf8fafc);
+
+      const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 1, 4000);
+      const DEFAULT_CAM_POS = new THREE.Vector3(240, 210, 260);
+      const DEFAULT_CAM_TARGET = new THREE.Vector3(0, 20, 0);
+      camera.position.copy(DEFAULT_CAM_POS);
+
+      // antialias: false + max pixelRatio 1.5 výrazně odlehčí mobilní GPU a odstraní sekání
+      const renderer = new THREE.WebGLRenderer({
+        antialias: false,
+        powerPreference: 'high-performance'
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      wrap.appendChild(renderer.domElement);
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.screenSpacePanning = false;
+      controls.minDistance = 15;
+      controls.maxDistance = 1400;
+      controls.maxPolarAngle = Math.PI * 0.88;
+      controls.target.copy(DEFAULT_CAM_TARGET);
+      controls.touches = {
+        ONE: THREE.TOUCH.ROTATE,
+        TWO: THREE.TOUCH.DOLLY_PAN
+      };
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+      const topLight = new THREE.DirectionalLight(0xffffff, 0.45);
+      topLight.position.set(200, 500, 180);
+      scene.add(topLight);
+
+      /* === 3. PODLOŽKA 50x50 CM + LEHKÁ DYNAMICKÁ MŘÍŽKA === */
+      const BOARD_SIZE = 500; // 50 cm = 500 mm
+
+      const boardGeo = new THREE.BoxGeometry(BOARD_SIZE, 3, BOARD_SIZE);
+      const boardMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const boardMesh = new THREE.Mesh(boardGeo, boardMat);
+      boardMesh.position.set(0, -1.6, 0);
+      scene.add(boardMesh);
+
+      const boardOutline = new THREE.LineSegments(
+        new THREE.EdgesGeometry(boardGeo),
+        new THREE.LineBasicMaterial({ color: 0x0f172a })
+      );
+      boardOutline.position.copy(boardMesh.position);
+      scene.add(boardOutline);
+
+      // Pomocná rovina ve výšce aktuálního objektu pro plynulé šoupání prstem po scéně
+      const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+      const dragIntersect = new THREE.Vector3();
+      const dragOffset = new THREE.Vector3();
+
+      // Statická lehká mřížka po 5 cm (10x10 polí na 50x50 cm = jen pár čar, nulová zátěž)
+      const grid5cm = new THREE.GridHelper(BOARD_SIZE, 10, 0x0f172a, 0x94a3b8);
+      grid5cm.position.y = 0.04;
+      scene.add(grid5cm);
+
+      // Lokální mřížka 1 cm / 1 mm jen v okolí středu pohledu kamery (místo celých 50x50 cm po 1 mm najednou)
+      function buildLocalGrid(halfSpan, stepMm, colorHex, opacity) {
+        const positions = [];
+        for (let v = -halfSpan; v <= halfSpan + 0.001; v += stepMm) {
+          const c = Math.abs(v) < 1e-5 ? 0 : v;
+          positions.push(c, 0, -halfSpan, c, 0, halfSpan);
+          positions.push(-halfSpan, 0, c, halfSpan, 0, c);
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        const mat = new THREE.LineBasicMaterial({
+          color: colorHex,
+          transparent: true,
+          opacity: opacity
+        });
+        const lines = new THREE.LineSegments(geo, mat);
+        lines.position.y = 0.06;
+        return lines;
+      }
+
+      // 1 cm okolí středu (poloměr 60 mm -> lehká geometrie) a 1 mm okolí středu (poloměr 25 mm -> jen ~100 čar)
+      const local1cm = buildLocalGrid(60, 10, 0x2563eb, 0.45);
+      const local1mm = buildLocalGrid(25, 1, 0x2563eb, 0.0);
+      scene.add(local1cm);
+      scene.add(local1mm);
+
+      // Osy X, Y, Z jako ve Fusionu
+      function createFusionAxes(length) {
+        const group = new THREE.Group();
+        const defs = [
+          { dir: new THREE.Vector3(1, 0, 0), color: 0xdc2626, axis: 'x' },
+          { dir: new THREE.Vector3(0, 1, 0), color: 0x16a34a, axis: 'y' },
+          { dir: new THREE.Vector3(0, 0, 1), color: 0x2563eb, axis: 'z' }
+        ];
+
+        defs.forEach(function (item) {
+          const lineGeo = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(0, 0.2, 0),
+            item.dir.clone().multiplyScalar(length).add(new THREE.Vector3(0, 0.2, 0))
+          ]);
+          group.add(new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: item.color })));
+
+          const cone = new THREE.Mesh(
+            new THREE.ConeGeometry(3, 10, 10),
+            new THREE.MeshBasicMaterial({ color: item.color })
+          );
+          cone.position.copy(item.dir).multiplyScalar(length).add(new THREE.Vector3(0, 0.2, 0));
+          if (item.axis === 'x') cone.rotation.z = -Math.PI / 2;
+          if (item.axis === 'z') cone.rotation.x = Math.PI / 2;
+          group.add(cone);
+        });
+        return group;
+      }
+      scene.add(createFusionAxes(130));
+
+      /* === 4. OBJEKTY, ŠOUPÁNÍ PRSTEM A REŽIM "IGNOROVAT MODEL" === */
+      const objects = [];
+      let selected = null;
+      let ignoreModel = false;
+      let shapeCounter = 1;
+
+      let sizeSnap = 1;
+      let posSnap = 1;
+
+      const selectedLabelEl = document.getElementById('selected-label');
+      const btnIgnore = document.getElementById('btn-ignore-model');
+
+      function snapValue(val, step) {
+        if (!step || step <= 0) return Number(val.toFixed(2));
+        return Math.round(val / step) * step;
+      }
+
+      function formatMmCm(mm) {
+        const cm = mm / 10;
+        return mm.toFixed(1) + ' mm (' + cm.toFixed(2) + ' cm)';
+      }
+
+      function selectObject(mesh) {
+        if (ignoreModel) return;
+        if (selected && selected.material) {
+          selected.material.color.setHex(0xffffff);
+        }
+        selected = mesh || null;
+        if (selected && selected.material) {
+          selected.material.color.setHex(0x2563eb);
+        }
+        selectedLabelEl.textContent = selected ? selected.name : 'Žádný tvar';
+        refreshMetricRows();
+      }
+
+      function addShape(type) {
+        if (ignoreModel) return;
+        let geo;
+        let label;
+        if (type === 'box') {
+          geo = new THREE.BoxGeometry(40, 40, 40);
+          label = 'Krychle';
+        } else if (type === 'cyl') {
+          geo = new THREE.CylinderGeometry(20, 20, 40, 20);
+          label = 'Válec';
+        } else {
+          geo = new THREE.SphereGeometry(20, 18, 14);
+          label = 'Koule';
+        }
+
+        const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+        const mesh = new THREE.Mesh(geo, mat);
+
+        const edgeLine = new THREE.LineSegments(
+          new THREE.EdgesGeometry(geo),
+          new THREE.LineBasicMaterial({ color: 0x0f172a })
+        );
+        mesh.add(edgeLine);
+
+        mesh.userData.size = { x: 40, y: 40, z: 40 };
+        mesh.name = label + ' #' + shapeCounter++;
+
+        const offset = (shapeCounter - 2) * 15;
+        mesh.position.set(offset, 20, offset);
+
+        scene.add(mesh);
+        objects.push(mesh);
+        selectObject(mesh);
+      }
+
+      function applySizeToObject(mesh) {
+        if (!mesh) return;
+        const s = mesh.userData.size;
+        mesh.scale.set(
+          Math.max(1, s.x) / 40,
+          Math.max(1, s.y) / 40,
+          Math.max(1, s.z) / 40
+        );
+      }
+
+      function setObjectDimension(axis, rawMm) {
+        if (!selected || ignoreModel) return;
+        selected.userData.size[axis] = Math.max(1, Math.min(500, snapValue(rawMm, sizeSnap)));
+        applySizeToObject(selected);
+        refreshMetricRows();
+      }
+
+      function stepObjectDimension(axis, deltaMm) {
+        if (!selected || ignoreModel) return;
+        setObjectDimension(axis, selected.userData.size[axis] + deltaMm);
+      }
+
+      function setObjectPosition(axis, rawMm) {
+        if (!selected || ignoreModel) return;
+        selected.position[axis] = Math.max(-1000, Math.min(1000, snapValue(rawMm, posSnap)));
+        refreshMetricRows();
+      }
+
+      function stepObjectPosition(axis, deltaMm) {
+        if (!selected || ignoreModel) return;
+        setObjectPosition(axis, selected.position[axis] + deltaMm);
+      }
+
+      /* === 5. ŘÁDKY S TAHÁNÍM NAHORU/DOLŮ + SKOKY ±1 CM / ±1 MM === */
+      const axesMeta = [
+        { key: 'x', colorClass: 'ax-x' },
+        { key: 'y', colorClass: 'ax-y' },
+        { key: 'z', colorClass: 'ax-z' }
+      ];
+
+      const sizeRowsContainer = document.getElementById('size-rows');
+      const posRowsContainer = document.getElementById('pos-rows');
+      const rowControllers = [];
+
+      function buildRowDOM(axisKey, colorClass, mode, getVal, onDelta, onStep) {
+        const row = document.createElement('div');
+        row.className = 'metric-row';
+
+        const badge = document.createElement('div');
+        badge.className = 'axis-badge ' + colorClass;
+        badge.textContent = axisKey.toUpperCase();
+
+        const scrub = document.createElement('div');
+        scrub.className = 'scrub-area';
+
+        const mainVal = document.createElement('div');
+        mainVal.className = 'val-main';
+
+        const subVal = document.createElement('div');
+        subVal.className = 'val-sub';
+
+        scrub.appendChild(mainVal);
+        scrub.appendChild(subVal);
+
+        let dragging = false;
+        let lastY = 0;
+        let accumPx = 0;
+
+        scrub.addEventListener('pointerdown', function (e) {
+          if (!selected || ignoreModel) return;
+          e.stopPropagation();
+          dragging = true;
+          lastY = e.clientY;
+          accumPx = 0;
+          if (scrub.setPointerCapture) scrub.setPointerCapture(e.pointerId);
+        });
+
+        scrub.addEventListener('pointermove', function (e) {
+          if (!dragging || !selected || ignoreModel) return;
+          const dy = lastY - e.clientY;
+          lastY = e.clientY;
+          accumPx += dy;
+
+          const step = mode === 'size' ? sizeSnap : posSnap;
+          const pxPerStep = step === 10 ? 12 : 5;
+
+          if (step > 0) {
+            const steps = Math.trunc(accumPx / pxPerStep);
+            if (steps !== 0) {
+              accumPx -= steps * pxPerStep;
+              onDelta(steps * step);
+            }
+          } else if (Math.abs(accumPx) >= 1) {
+            const delta = accumPx * 0.5;
+            accumPx = 0;
+            onDelta(delta);
+          }
+        });
+
+        function endDrag(e) {
+          if (!dragging) return;
+          dragging = false;
+          if (e && scrub.hasPointerCapture && scrub.hasPointerCapture(e.pointerId)) {
+            scrub.releasePointerCapture(e.pointerId);
+          }
+        }
+
+        scrub.addEventListener('pointerup', endDrag);
+        scrub.addEventListener('pointercancel', endDrag);
+
+        const stepsBox = document.createElement('div');
+        stepsBox.className = 'step-controls';
+
+        [
+          { label: '-1cm', delta: -10 },
+          { label: '-1mm', delta: -1 },
+          { label: '+1mm', delta: 1 },
+          { label: '+1cm', delta: 10 }
+        ].forEach(function (btnDef) {
+          const b = document.createElement('button');
+          b.className = 'step-btn';
+          b.textContent = btnDef.label;
+          b.onclick = function (ev) {
+            ev.stopPropagation();
+            onStep(btnDef.delta);
+          };
+          stepsBox.appendChild(b);
+        });
+
+        row.appendChild(badge);
+        row.appendChild(scrub);
+        row.appendChild(stepsBox);
+
+        return {
+          el: row,
+          update: function () {
+            if (!selected) {
+              mainVal.textContent = '—';
+              subVal.textContent = 'Vyber tvar v 3D scéně';
+              return;
+            }
+            mainVal.textContent = formatMmCm(getVal(selected));
+            subVal.textContent = 'Tah nahoru / dolů nebo ±1cm / ±1mm';
+          }
+        };
+      }
+
+      axesMeta.forEach(function (item) {
+        const sItem = buildRowDOM(
+          item.key,
+          item.colorClass,
+          'size',
+          function (o) { return o.userData.size[item.key]; },
+          function (d) { if (selected) setObjectDimension(item.key, selected.userData.size[item.key] + d); },
+          function (d) { stepObjectDimension(item.key, d); }
+        );
+        const pItem = buildRowDOM(
+          item.key,
+          item.colorClass,
+          'pos',
+          function (o) { return o.position[item.key]; },
+          function (d) { if (selected) setObjectPosition(item.key, selected.position[item.key] + d); },
+          function (d) { stepObjectPosition(item.key, d); }
+        );
+
+        sizeRowsContainer.appendChild(sItem.el);
+        posRowsContainer.appendChild(pItem.el);
+        rowControllers.push(sItem, pItem);
+      });
+
+      function refreshMetricRows() {
+        rowControllers.forEach(function (r) { r.update(); });
+      }
+
+      /* === 6. OVLÁDÁNÍ PRSTEM: DOTKNEŠ SE OBJEKTU A ŠOUPÁŠ S NÍM === */
+      document.getElementById('add-box').onclick = function () { addShape('box'); };
+      document.getElementById('add-cyl').onclick = function () { addShape('cyl'); };
+      document.getElementById('add-sphere').onclick = function () { addShape('sphere'); };
+
+      document.getElementById('btn-delete').onclick = function () {
+        if (!selected || ignoreModel) return;
+        scene.remove(selected);
+        const i = objects.indexOf(selected);
+        if (i !== -1) objects.splice(i, 1);
+        selectObject(objects[objects.length - 1] || null);
+      };
+
+      document.getElementById('btn-reset-cam').onclick = function () {
+        camera.position.copy(DEFAULT_CAM_POS);
+        controls.target.copy(DEFAULT_CAM_TARGET);
+        controls.update();
+      };
+
+      btnIgnore.onclick = function () {
+        ignoreModel = !ignoreModel;
+        btnIgnore.classList.toggle('active', ignoreModel);
+        document.body.classList.toggle('ignore-active', ignoreModel);
+        btnIgnore.textContent = ignoreModel ? 'Ignorovat: ZAP' : 'Ignorovat model';
+        if (ignoreModel) {
+          isDraggingObject = false;
+          controls.enabled = true;
+        }
+      };
+
+      document.querySelectorAll('.tab-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          document.querySelectorAll('.tab-btn').forEach(function (b) { b.classList.remove('active'); });
+          document.querySelectorAll('.panel').forEach(function (p) { p.classList.remove('active'); });
+          btn.classList.add('active');
+          document.getElementById(btn.dataset.tab).classList.add('active');
+          refreshMetricRows();
+        });
+      });
+
+      function bindSnapGroup(groupId, setter) {
+        const group = document.getElementById(groupId);
+        group.querySelectorAll('.snap-btn').forEach(function (b) {
+          b.addEventListener('click', function () {
+            group.querySelectorAll('.snap-btn').forEach(function (x) { x.classList.remove('active'); });
+            b.classList.add('active');
+            setter(Number(b.dataset.snap));
+          });
+        });
+      }
+      bindSnapGroup('size-snap-group', function (v) { sizeSnap = v; });
+      bindSnapGroup('pos-snap-group', function (v) { posSnap = v; });
+
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      let isDraggingObject = false;
+
+      function setPointerNDC(clientX, clientY) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      }
+
+      renderer.domElement.addEventListener('pointerdown', function (e) {
+        if (ignoreModel) return;
+        setPointerNDC(e.clientX, e.clientY);
+        raycaster.setFromCamera(pointer, camera);
+
+        const hits = raycaster.intersectObjects(objects, false);
+        if (hits.length > 0) {
+          const hitObj = hits[0].object;
+          selectObject(hitObj);
+
+          // Připravíme vodorovnou rovinu v aktuální výšce Y objektu a začneme šoupat prstem
+          dragPlane.set(new THREE.Vector3(0, 1, 0), -hitObj.position.y);
+          if (raycaster.ray.intersectPlane(dragPlane, dragIntersect)) {
+            dragOffset.copy(hitObj.position).sub(dragIntersect);
+            isDraggingObject = true;
+            controls.enabled = false;
+            if (renderer.domElement.setPointerCapture) {
+              renderer.domElement.setPointerCapture(e.pointerId);
+            }
+          }
+        }
+      });
+
+      renderer.domElement.addEventListener('pointermove', function (e) {
+        if (!isDraggingObject || !selected || ignoreModel) return;
+        setPointerNDC(e.clientX, e.clientY);
+        raycaster.setFromCamera(pointer, camera);
+
+        if (raycaster.ray.intersectPlane(dragPlane, dragIntersect)) {
+          const nextX = snapValue(dragIntersect.x + dragOffset.x, posSnap);
+          const nextZ = snapValue(dragIntersect.z + dragOffset.z, posSnap);
+
+          selected.position.x = Math.max(-1000, Math.min(1000, nextX));
+          selected.position.z = Math.max(-1000, Math.min(1000, nextZ));
+          refreshMetricRows();
+        }
+      });
+
+      function releaseObjectDrag(e) {
+        if (!isDraggingObject) return;
+        isDraggingObject = false;
+        controls.enabled = true;
+        if (e && renderer.domElement.hasPointerCapture && renderer.domElement.hasPointerCapture(e.pointerId)) {
+          renderer.domElement.releasePointerCapture(e.pointerId);
+        }
+      }
+
+      renderer.domElement.addEventListener('pointerup', releaseObjectDrag);
+      renderer.domElement.addEventListener('pointercancel', releaseObjectDrag);
+
+      /* === 7. LOKÁLNÍ MŘÍŽKA KOLEM STŘEDU POHLEDU (ŠETŘÍ VÝKON MOBILU) === */
+      const gridZoomInfo = document.getElementById('grid-zoom-info');
+
+      function updateDynamicGrid() {
+        local1cm.position.x = snapValue(controls.target.x, 10);
+        local1cm.position.z = snapValue(controls.target.z, 10);
+
+        local1mm.position.x = snapValue(controls.target.x, 1);
+        local1mm.position.z = snapValue(controls.target.z, 1);
+
+        const dist = camera.position.distanceTo(controls.target);
+        const alpha1mm = THREE.MathUtils.clamp((95 - dist) / 55, 0, 0.55);
+        local1mm.material.opacity = alpha1mm;
+
+        if (dist < 95) {
+          gridZoomInfo.textContent = 'Mřížka: 1 mm (okolí)';
+        } else {
+          gridZoomInfo.textContent = 'Mřížka: 1 cm / 5 cm';
+        }
+      }
+
+      window.addEventListener('resize', function () {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      addShape('box');
+      refreshMetricRows();
+
+      function animate() {
+        requestAnimationFrame(animate);
+        controls.update();
+        updateDynamicGrid();
+        renderer.render(scene, camera);
+      }
+      animate();
+    })();
+  </script>
+</body>
+</html>
