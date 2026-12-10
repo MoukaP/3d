@@ -2,7 +2,7 @@
 <html lang="cs">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>3D Studio — Optimalizované šoupání prstem</title>
   <style>
     /* === 1. ČISTÝ BÍLO-ČERNÝ / BÍLO-MODRÝ DESIGN === */
@@ -139,6 +139,7 @@
       padding: 10px 12px 6px;
       max-height: 45vh;
       overflow-y: auto;
+      touch-action: pan-y;
     }
 
     .panel.active {
@@ -321,7 +322,8 @@
     <div><span class="ax-x">X</span> — vlevo / vpravo</div>
     <div><span class="ax-y">Y</span> — nahoru / dolů</div>
     <div><span class="ax-z">Z</span> — hloubka</div>
-    <div id="grid-zoom-info" style="color:#2563eb; font-weight:700; margin-top:3px;">Mřížka: 1 cm</div>
+    <div id="grid-zoom-info" style="color:#2563eb; font-weight:700; margin-top:3px;">Mřížka: 1 cm / 5 cm</div>
+    <div id="plane-side-info" style="color:#0f172a; font-weight:700; margin-top:1px;">Pohled: nad podložkou (+Y)</div>
   </div>
 
   <div class="bottom-dock">
@@ -382,8 +384,8 @@
         errBanner.textContent = msg;
       }
 
-      if (typeof THREE === 'undefined') {
-        showError('Nepodařilo se načíst knihovnu Three.js.');
+      if (typeof THREE === 'undefined' || typeof THREE.OrbitControls === 'undefined') {
+        showError('Nepodařilo se načíst knihovnu Three.js nebo OrbitControls.');
         return;
       }
 
@@ -397,9 +399,10 @@
       const DEFAULT_CAM_TARGET = new THREE.Vector3(0, 20, 0);
       camera.position.copy(DEFAULT_CAM_POS);
 
-      // antialias: false + max pixelRatio 1.5 výrazně odlehčí mobilní GPU a odstraní sekání
+      // antialias: false + alpha: false + max pixelRatio 1.5 výrazně odlehčí mobilní GPU
       const renderer = new THREE.WebGLRenderer({
         antialias: false,
+        alpha: false,
         powerPreference: 'high-performance'
       });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -412,45 +415,121 @@
       controls.screenSpacePanning = false;
       controls.minDistance = 15;
       controls.maxDistance = 1400;
-      controls.maxPolarAngle = Math.PI * 0.88;
+      controls.maxPolarAngle = Math.PI * 0.96;
       controls.target.copy(DEFAULT_CAM_TARGET);
       controls.touches = {
         ONE: THREE.TOUCH.ROTATE,
         TWO: THREE.TOUCH.DOLLY_PAN
       };
 
-      scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+      scene.add(new THREE.AmbientLight(0xffffff, 0.82));
       const topLight = new THREE.DirectionalLight(0xffffff, 0.45);
       topLight.position.set(200, 500, 180);
       scene.add(topLight);
 
-      /* === 3. PODLOŽKA 50x50 CM + LEHKÁ DYNAMICKÁ MŘÍŽKA === */
+      const bottomLight = new THREE.DirectionalLight(0xffffff, 0.22);
+      bottomLight.position.set(-180, -400, -160);
+      scene.add(bottomLight);
+
+      /* === 3. PRŮHLEDNÁ MŘÍŽKOVÁ PODLOŽKA 50x50 CM + LEHKÁ DYNAMICKÁ MŘÍŽKA === */
       const BOARD_SIZE = 500; // 50 cm = 500 mm
+      const BOARD_HALF = BOARD_SIZE / 2;
 
-      const boardGeo = new THREE.BoxGeometry(BOARD_SIZE, 3, BOARD_SIZE);
-      const boardMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-      const boardMesh = new THREE.Mesh(boardGeo, boardMat);
-      boardMesh.position.set(0, -1.6, 0);
-      scene.add(boardMesh);
+      function freezeStatic(obj) {
+        obj.updateMatrix();
+        obj.matrixAutoUpdate = false;
+        return obj;
+      }
 
-      const boardOutline = new THREE.LineSegments(
-        new THREE.EdgesGeometry(boardGeo),
+      const boardGroup = new THREE.Group();
+
+      // Velmi jemný průhledný nádech nahoře (modrý) a dole (tmavě břidlicový),
+      // s depthWrite: false, aby šlo vidět objekty skrz podložku z obou stran.
+      const boardPlaneGeo = new THREE.PlaneGeometry(BOARD_SIZE, BOARD_SIZE);
+
+      const topTintMat = new THREE.MeshBasicMaterial({
+        color: 0x2563eb,
+        transparent: true,
+        opacity: 0.055,
+        side: THREE.FrontSide,
+        depthWrite: false
+      });
+      const topTintMesh = new THREE.Mesh(boardPlaneGeo, topTintMat);
+      topTintMesh.rotation.x = -Math.PI / 2;
+      boardGroup.add(freezeStatic(topTintMesh));
+
+      const bottomTintMat = new THREE.MeshBasicMaterial({
+        color: 0x0f172a,
+        transparent: true,
+        opacity: 0.085,
+        side: THREE.FrontSide,
+        depthWrite: false
+      });
+      const bottomTintMesh = new THREE.Mesh(boardPlaneGeo, bottomTintMat);
+      bottomTintMesh.rotation.x = Math.PI / 2;
+      boardGroup.add(freezeStatic(bottomTintMesh));
+
+      // Mřížka po 1 cm (vynechává násobky 5 cm, takže se čáry nepřekrývají — jen 160 vrcholů)
+      function buildBoardGrid(halfSpan, stepMm, skipMultipleMm, colorHex, opacity, yOffset) {
+        const positions = [];
+        for (let v = -halfSpan; v <= halfSpan + 0.001; v += stepMm) {
+          const c = Math.round(v);
+          if (skipMultipleMm && c % skipMultipleMm === 0) continue;
+          positions.push(c, yOffset, -halfSpan, c, yOffset, halfSpan);
+          positions.push(-halfSpan, yOffset, c, halfSpan, yOffset, c);
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        const mat = new THREE.LineBasicMaterial({
+          color: colorHex,
+          transparent: true,
+          opacity: opacity,
+          depthWrite: false
+        });
+        return freezeStatic(new THREE.LineSegments(geo, mat));
+      }
+
+      boardGroup.add(buildBoardGrid(BOARD_HALF, 10, 50, 0x64748b, 0.36, 0.01));
+      boardGroup.add(buildBoardGrid(BOARD_HALF, 50, 0, 0x1e293b, 0.72, 0.02));
+
+      // Ostrý obrys podložky 50x50 cm
+      const borderPositions = [
+        -BOARD_HALF, 0.03, -BOARD_HALF,  BOARD_HALF, 0.03, -BOARD_HALF,
+         BOARD_HALF, 0.03, -BOARD_HALF,  BOARD_HALF, 0.03,  BOARD_HALF,
+         BOARD_HALF, 0.03,  BOARD_HALF, -BOARD_HALF, 0.03,  BOARD_HALF,
+        -BOARD_HALF, 0.03,  BOARD_HALF, -BOARD_HALF, 0.03, -BOARD_HALF
+      ];
+      const borderGeo = new THREE.BufferGeometry();
+      borderGeo.setAttribute('position', new THREE.Float32BufferAttribute(borderPositions, 3));
+      boardGroup.add(freezeStatic(new THREE.LineSegments(
+        borderGeo,
         new THREE.LineBasicMaterial({ color: 0x0f172a })
-      );
-      boardOutline.position.copy(boardMesh.position);
-      scene.add(boardOutline);
+      )));
 
-      // Pomocná rovina ve výšce aktuálního objektu pro plynulé šoupání prstem po scéně
-      const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+      // Horní orientační značky: modrá přední hrana (+Z) a 4 drobné svislé rohy směřující nahoru (+Y)
+      const upCuePositions = [
+        -BOARD_HALF, 0.2, BOARD_HALF,   BOARD_HALF, 0.2, BOARD_HALF,
+        -BOARD_HALF, 0, -BOARD_HALF,   -BOARD_HALF, 10, -BOARD_HALF,
+         BOARD_HALF, 0, -BOARD_HALF,    BOARD_HALF, 10, -BOARD_HALF,
+        -BOARD_HALF, 0,  BOARD_HALF,   -BOARD_HALF, 10,  BOARD_HALF,
+         BOARD_HALF, 0,  BOARD_HALF,    BOARD_HALF, 10,  BOARD_HALF
+      ];
+      const upCueGeo = new THREE.BufferGeometry();
+      upCueGeo.setAttribute('position', new THREE.Float32BufferAttribute(upCuePositions, 3));
+      boardGroup.add(freezeStatic(new THREE.LineSegments(
+        upCueGeo,
+        new THREE.LineBasicMaterial({ color: 0x2563eb })
+      )));
+
+      scene.add(freezeStatic(boardGroup));
+
+      // Pomocná rovina ve výšce aktuálního objektu pro plynulé šoupání prstem po scéně (i mimo podložku)
+      const UP_NORMAL = new THREE.Vector3(0, 1, 0);
+      const dragPlane = new THREE.Plane(UP_NORMAL, 0);
       const dragIntersect = new THREE.Vector3();
       const dragOffset = new THREE.Vector3();
 
-      // Statická lehká mřížka po 5 cm (10x10 polí na 50x50 cm = jen pár čar, nulová zátěž)
-      const grid5cm = new THREE.GridHelper(BOARD_SIZE, 10, 0x0f172a, 0x94a3b8);
-      grid5cm.position.y = 0.04;
-      scene.add(grid5cm);
-
-      // Lokální mřížka 1 cm / 1 mm jen v okolí středu pohledu kamery (místo celých 50x50 cm po 1 mm najednou)
+      // Lokální mřížka 1 cm / 1 mm v okolí středu pohledu kamery (funguje i mimo podložku 50x50 cm)
       function buildLocalGrid(halfSpan, stepMm, colorHex, opacity) {
         const positions = [];
         for (let v = -halfSpan; v <= halfSpan + 0.001; v += stepMm) {
@@ -463,20 +542,59 @@
         const mat = new THREE.LineBasicMaterial({
           color: colorHex,
           transparent: true,
-          opacity: opacity
+          opacity: opacity,
+          depthWrite: false
         });
         const lines = new THREE.LineSegments(geo, mat);
         lines.position.y = 0.06;
         return lines;
       }
 
-      // 1 cm okolí středu (poloměr 60 mm -> lehká geometrie) a 1 mm okolí středu (poloměr 25 mm -> jen ~100 čar)
-      const local1cm = buildLocalGrid(60, 10, 0x2563eb, 0.45);
+      const local1cm = buildLocalGrid(60, 10, 0x2563eb, 0.35);
       const local1mm = buildLocalGrid(25, 1, 0x2563eb, 0.0);
+      local1mm.visible = false;
       scene.add(local1cm);
       scene.add(local1mm);
 
-      // Osy X, Y, Z jako ve Fusionu
+      // Tenká vodicí linka k rovině Y=0 pro vybraný objekt (pomáhá při stavění nad, pod i mimo podložku)
+      const dropPositions = new Float32Array(18); // 1 svislice + 2 křížové čárky na Y=0
+      const dropGeo = new THREE.BufferGeometry();
+      dropGeo.setAttribute('position', new THREE.BufferAttribute(dropPositions, 3));
+      const dropGuide = new THREE.LineSegments(
+        dropGeo,
+        new THREE.LineBasicMaterial({
+          color: 0x2563eb,
+          transparent: true,
+          opacity: 0.5,
+          depthWrite: false
+        })
+      );
+      dropGuide.visible = false;
+      dropGuide.frustumCulled = false;
+      scene.add(dropGuide);
+
+      function updateDropGuide() {
+        if (!selected || Math.abs(selected.position.y) < 0.5) {
+          dropGuide.visible = false;
+          return;
+        }
+        const x = selected.position.x;
+        const y = selected.position.y;
+        const z = selected.position.z;
+        const arr = dropGeo.attributes.position.array;
+        // Svislá linka od Y=0 ke středu objektu
+        arr[0] = x; arr[1] = 0; arr[2] = z;
+        arr[3] = x; arr[4] = y; arr[5] = z;
+        // Drobný křížek v rovině Y=0
+        arr[6] = x - 5; arr[7] = 0.08; arr[8] = z;
+        arr[9] = x + 5; arr[10] = 0.08; arr[11] = z;
+        arr[12] = x; arr[13] = 0.08; arr[14] = z - 5;
+        arr[15] = x; arr[16] = 0.08; arr[17] = z + 5;
+        dropGeo.attributes.position.needsUpdate = true;
+        dropGuide.visible = true;
+      }
+
+      // Osy X, Y, Z jako ve Fusionu (+ jemný směr -Y dolů pro orientaci pod podložkou)
       function createFusionAxes(length) {
         const group = new THREE.Group();
         const defs = [
@@ -490,7 +608,7 @@
             new THREE.Vector3(0, 0.2, 0),
             item.dir.clone().multiplyScalar(length).add(new THREE.Vector3(0, 0.2, 0))
           ]);
-          group.add(new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: item.color })));
+          group.add(freezeStatic(new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: item.color }))));
 
           const cone = new THREE.Mesh(
             new THREE.ConeGeometry(3, 10, 10),
@@ -499,9 +617,20 @@
           cone.position.copy(item.dir).multiplyScalar(length).add(new THREE.Vector3(0, 0.2, 0));
           if (item.axis === 'x') cone.rotation.z = -Math.PI / 2;
           if (item.axis === 'z') cone.rotation.x = Math.PI / 2;
-          group.add(cone);
+          group.add(freezeStatic(cone));
         });
-        return group;
+
+        // Jemná záporná osa -Y směrem pod podložku
+        const negYGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(0, -70, 0)
+        ]);
+        group.add(freezeStatic(new THREE.Line(
+          negYGeo,
+          new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.65 })
+        )));
+
+        return freezeStatic(group);
       }
       scene.add(createFusionAxes(130));
 
@@ -527,6 +656,20 @@
         return mm.toFixed(1) + ' mm (' + cm.toFixed(2) + ' cm)';
       }
 
+      // Sdílené základní geometrie a hrany šetří paměť GPU na mobilu
+      const BASE_GEOS = {
+        box: new THREE.BoxGeometry(40, 40, 40),
+        cyl: new THREE.CylinderGeometry(20, 20, 40, 20),
+        sphere: new THREE.SphereGeometry(20, 16, 12)
+      };
+      const BASE_EDGES = {
+        box: new THREE.EdgesGeometry(BASE_GEOS.box),
+        cyl: new THREE.EdgesGeometry(BASE_GEOS.cyl),
+        sphere: new THREE.EdgesGeometry(BASE_GEOS.sphere)
+      };
+      const SHARED_EDGE_MAT = new THREE.LineBasicMaterial({ color: 0x0f172a });
+      const SHAPE_LABELS = { box: 'Krychle', cyl: 'Válec', sphere: 'Koule' };
+
       function selectObject(mesh) {
         if (ignoreModel) return;
         if (selected && selected.material) {
@@ -537,31 +680,21 @@
           selected.material.color.setHex(0x2563eb);
         }
         selectedLabelEl.textContent = selected ? selected.name : 'Žádný tvar';
+        updateDropGuide();
         refreshMetricRows();
+        requestRender();
       }
 
       function addShape(type) {
         if (ignoreModel) return;
-        let geo;
-        let label;
-        if (type === 'box') {
-          geo = new THREE.BoxGeometry(40, 40, 40);
-          label = 'Krychle';
-        } else if (type === 'cyl') {
-          geo = new THREE.CylinderGeometry(20, 20, 40, 20);
-          label = 'Válec';
-        } else {
-          geo = new THREE.SphereGeometry(20, 18, 14);
-          label = 'Koule';
-        }
+        const shapeKey = BASE_GEOS[type] ? type : 'sphere';
+        const geo = BASE_GEOS[shapeKey];
+        const label = SHAPE_LABELS[shapeKey];
 
         const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
         const mesh = new THREE.Mesh(geo, mat);
 
-        const edgeLine = new THREE.LineSegments(
-          new THREE.EdgesGeometry(geo),
-          new THREE.LineBasicMaterial({ color: 0x0f172a })
-        );
+        const edgeLine = new THREE.LineSegments(BASE_EDGES[shapeKey], SHARED_EDGE_MAT);
         mesh.add(edgeLine);
 
         mesh.userData.size = { x: 40, y: 40, z: 40 };
@@ -590,6 +723,7 @@
         selected.userData.size[axis] = Math.max(1, Math.min(500, snapValue(rawMm, sizeSnap)));
         applySizeToObject(selected);
         refreshMetricRows();
+        requestRender();
       }
 
       function stepObjectDimension(axis, deltaMm) {
@@ -600,7 +734,9 @@
       function setObjectPosition(axis, rawMm) {
         if (!selected || ignoreModel) return;
         selected.position[axis] = Math.max(-1000, Math.min(1000, snapValue(rawMm, posSnap)));
+        updateDropGuide();
         refreshMetricRows();
+        requestRender();
       }
 
       function stepObjectPosition(axis, deltaMm) {
@@ -756,8 +892,10 @@
 
       document.getElementById('btn-delete').onclick = function () {
         if (!selected || ignoreModel) return;
-        scene.remove(selected);
-        const i = objects.indexOf(selected);
+        const toRemove = selected;
+        scene.remove(toRemove);
+        if (toRemove.material) toRemove.material.dispose();
+        const i = objects.indexOf(toRemove);
         if (i !== -1) objects.splice(i, 1);
         selectObject(objects[objects.length - 1] || null);
       };
@@ -766,6 +904,7 @@
         camera.position.copy(DEFAULT_CAM_POS);
         controls.target.copy(DEFAULT_CAM_TARGET);
         controls.update();
+        requestRender();
       };
 
       btnIgnore.onclick = function () {
@@ -774,8 +913,7 @@
         document.body.classList.toggle('ignore-active', ignoreModel);
         btnIgnore.textContent = ignoreModel ? 'Ignorovat: ZAP' : 'Ignorovat model';
         if (ignoreModel) {
-          isDraggingObject = false;
-          controls.enabled = true;
+          cancelObjectDrag();
         }
       };
 
@@ -805,6 +943,8 @@
       const raycaster = new THREE.Raycaster();
       const pointer = new THREE.Vector2();
       let isDraggingObject = false;
+      let activeDragPointerId = null;
+      const activePointers = new Set();
 
       function setPointerNDC(clientX, clientY) {
         const rect = renderer.domElement.getBoundingClientRect();
@@ -812,8 +952,27 @@
         pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
       }
 
+      function cancelObjectDrag() {
+        if (!isDraggingObject) return;
+        isDraggingObject = false;
+        controls.enabled = true;
+        if (activeDragPointerId !== null && renderer.domElement.hasPointerCapture && renderer.domElement.hasPointerCapture(activeDragPointerId)) {
+          renderer.domElement.releasePointerCapture(activeDragPointerId);
+        }
+        activeDragPointerId = null;
+      }
+
       renderer.domElement.addEventListener('pointerdown', function (e) {
+        activePointers.add(e.pointerId);
+        requestRender();
+
+        // Druhý prst (zoom/posun kamery) okamžitě uvolní případný tah objektu
+        if (activePointers.size > 1) {
+          cancelObjectDrag();
+          return;
+        }
         if (ignoreModel) return;
+
         setPointerNDC(e.clientX, e.clientY);
         raycaster.setFromCamera(pointer, camera);
 
@@ -822,11 +981,12 @@
           const hitObj = hits[0].object;
           selectObject(hitObj);
 
-          // Připravíme vodorovnou rovinu v aktuální výšce Y objektu a začneme šoupat prstem
-          dragPlane.set(new THREE.Vector3(0, 1, 0), -hitObj.position.y);
+          // Vodorovná rovina v aktuální výšce Y objektu pro plynulé šoupání prstem i mimo podložku
+          dragPlane.set(UP_NORMAL, -hitObj.position.y);
           if (raycaster.ray.intersectPlane(dragPlane, dragIntersect)) {
             dragOffset.copy(hitObj.position).sub(dragIntersect);
             isDraggingObject = true;
+            activeDragPointerId = e.pointerId;
             controls.enabled = false;
             if (renderer.domElement.setPointerCapture) {
               renderer.domElement.setPointerCapture(e.pointerId);
@@ -836,7 +996,7 @@
       });
 
       renderer.domElement.addEventListener('pointermove', function (e) {
-        if (!isDraggingObject || !selected || ignoreModel) return;
+        if (!isDraggingObject || e.pointerId !== activeDragPointerId || !selected || ignoreModel) return;
         setPointerNDC(e.clientX, e.clientY);
         raycaster.setFromCamera(pointer, camera);
 
@@ -846,24 +1006,28 @@
 
           selected.position.x = Math.max(-1000, Math.min(1000, nextX));
           selected.position.z = Math.max(-1000, Math.min(1000, nextZ));
+          updateDropGuide();
           refreshMetricRows();
+          requestRender();
         }
       });
 
       function releaseObjectDrag(e) {
-        if (!isDraggingObject) return;
-        isDraggingObject = false;
-        controls.enabled = true;
-        if (e && renderer.domElement.hasPointerCapture && renderer.domElement.hasPointerCapture(e.pointerId)) {
-          renderer.domElement.releasePointerCapture(e.pointerId);
-        }
+        if (e) activePointers.delete(e.pointerId);
+        if (e && activeDragPointerId !== null && e.pointerId !== activeDragPointerId) return;
+        cancelObjectDrag();
       }
 
       renderer.domElement.addEventListener('pointerup', releaseObjectDrag);
       renderer.domElement.addEventListener('pointercancel', releaseObjectDrag);
+      renderer.domElement.addEventListener('wheel', requestRender, { passive: true });
+      renderer.domElement.addEventListener('touchstart', requestRender, { passive: true });
 
-      /* === 7. LOKÁLNÍ MŘÍŽKA KOLEM STŘEDU POHLEDU (ŠETŘÍ VÝKON MOBILU) === */
+      /* === 7. LOKÁLNÍ MŘÍŽKA KOLEM STŘEDU POHLEDU + RENDER ON DEMAND (ŠETŘÍ MOBIL) === */
       const gridZoomInfo = document.getElementById('grid-zoom-info');
+      const planeSideInfo = document.getElementById('plane-side-info');
+      let lastZoomLabel = '';
+      let lastIsAbove = null;
 
       function updateDynamicGrid() {
         local1cm.position.x = snapValue(controls.target.x, 10);
@@ -875,30 +1039,70 @@
         const dist = camera.position.distanceTo(controls.target);
         const alpha1mm = THREE.MathUtils.clamp((95 - dist) / 55, 0, 0.55);
         local1mm.material.opacity = alpha1mm;
+        local1mm.visible = alpha1mm > 0.01;
 
-        if (dist < 95) {
-          gridZoomInfo.textContent = 'Mřížka: 1 mm (okolí)';
-        } else {
-          gridZoomInfo.textContent = 'Mřížka: 1 cm / 5 cm';
+        const nextZoomLabel = dist < 95 ? 'Mřížka: 1 mm (okolí)' : 'Mřížka: 1 cm / 5 cm';
+        if (nextZoomLabel !== lastZoomLabel) {
+          lastZoomLabel = nextZoomLabel;
+          gridZoomInfo.textContent = nextZoomLabel;
+        }
+
+        const isAbove = camera.position.y >= 0;
+        if (isAbove !== lastIsAbove) {
+          lastIsAbove = isAbove;
+          planeSideInfo.textContent = isAbove
+            ? 'Pohled: nad podložkou (+Y)'
+            : 'Pohled: pod podložkou (-Y)';
+          planeSideInfo.style.color = isAbove ? '#2563eb' : '#0f172a';
         }
       }
+
+      let rafId = 0;
+      let needsRender = true;
+      let idleFrames = 0;
+
+      function scheduleFrame() {
+        if (!rafId) {
+          rafId = requestAnimationFrame(animate);
+        }
+      }
+
+      function requestRender() {
+        needsRender = true;
+        idleFrames = 0;
+        scheduleFrame();
+      }
+
+      controls.addEventListener('start', requestRender);
+      controls.addEventListener('change', requestRender);
 
       window.addEventListener('resize', function () {
         camera.aspect = window.innerWidth / window.innerHeight;
         camera.updateProjectionMatrix();
         renderer.setSize(window.innerWidth, window.innerHeight);
+        requestRender();
       });
+
+      function animate() {
+        rafId = 0;
+        const camMoved = controls.update();
+        if (camMoved || needsRender) {
+          needsRender = false;
+          idleFrames = 0;
+          updateDynamicGrid();
+          renderer.render(scene, camera);
+        } else {
+          idleFrames++;
+        }
+
+        if (idleFrames < 30) {
+          scheduleFrame();
+        }
+      }
 
       addShape('box');
       refreshMetricRows();
-
-      function animate() {
-        requestAnimationFrame(animate);
-        controls.update();
-        updateDynamicGrid();
-        renderer.render(scene, camera);
-      }
-      animate();
+      requestRender();
     })();
   </script>
 </body>
