@@ -112,6 +112,48 @@
       transform: none;
     }
 
+    .dots-btn {
+      padding: 6px 9px;
+      font-size: 14px;
+      line-height: 1;
+      min-width: 30px;
+    }
+
+    .dots-btn.open {
+      background: #0f172a;
+      border-color: #0f172a;
+      color: #ffffff;
+    }
+
+    .sel-modes-menu {
+      position: fixed;
+      top: 56px;
+      right: 10px;
+      z-index: 30;
+      display: none;
+      flex-direction: column;
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.98);
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 6px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+      min-width: 148px;
+    }
+
+    .sel-modes-menu.open {
+      display: flex;
+    }
+
+    .sel-modes-title {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #64748b;
+      padding: 2px 6px;
+    }
+
     .select-toolbar {
       position: fixed;
       top: 56px;
@@ -124,7 +166,7 @@
       background: rgba(255, 255, 255, 0.96);
       border: 1.5px solid #2563eb;
       border-radius: 12px;
-      padding: 6px 8px;
+      padding: 5px 8px;
       box-shadow: 0 4px 16px rgba(37, 99, 235, 0.14);
       max-width: calc(100vw - 20px);
     }
@@ -134,10 +176,11 @@
     }
 
     .sel-mode-btn {
-      padding: 6px 9px;
-      font-size: 11px;
+      padding: 7px 10px;
+      font-size: 12px;
       border-radius: 8px;
-      background: #f1f5f9;
+      background: #f8fafc;
+      text-align: left;
     }
 
     .sel-mode-btn.active {
@@ -146,11 +189,96 @@
       color: #ffffff;
     }
 
+    .sel-mode-chip {
+      font-size: 11px;
+      font-weight: 700;
+      color: #334155;
+      background: #f1f5f9;
+      border-radius: 7px;
+      padding: 4px 7px;
+    }
+
     .sel-count-badge {
       font-size: 11px;
       font-weight: 800;
       color: #2563eb;
       padding: 0 4px;
+    }
+
+    .hidden-pill {
+      position: fixed;
+      top: 56px;
+      left: 10px;
+      z-index: 19;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.95);
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 5px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #0f172a;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+    }
+
+    .hidden-pill.visible {
+      display: flex;
+    }
+
+    .model-context-menu {
+      position: fixed;
+      z-index: 40;
+      display: none;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 170px;
+      background: rgba(255, 255, 255, 0.98);
+      border: 1.5px solid #0f172a;
+      border-radius: 12px;
+      padding: 8px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.20);
+    }
+
+    .model-context-menu.open {
+      display: flex;
+    }
+
+    .ctx-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #0f172a;
+      padding-bottom: 4px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .ctx-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+
+    .ctx-btn {
+      padding: 7px 9px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
+    .ctx-btn.active-solid {
+      background: #0f172a;
+      border-color: #0f172a;
+      color: #ffffff;
+    }
+
+    .ctx-btn.active-cutout {
+      background: #2563eb;
+      border-color: #1d4ed8;
+      color: #ffffff;
     }
 
     #selection-rect {
@@ -176,20 +304,6 @@
       color: #0f172a;
     }
 
-    .axis-hud {
-      position: fixed;
-      top: 58px;
-      left: 10px;
-      z-index: 15;
-      background: rgba(255, 255, 255, 0.93);
-      border: 1.5px solid #cbd5e1;
-      border-radius: 10px;
-      padding: 7px 10px;
-      font-size: 11px;
-      line-height: 1.45;
-      color: #0f172a;
-      pointer-events: none;
-    }
     .ax-x { color: #dc2626; font-weight: 800; }
     .ax-y { color: #16a34a; font-weight: 800; }
     .ax-z { color: #2563eb; font-weight: 800; }
@@ -458,27 +572,40 @@
 
     <div class="pill">
       <button class="select-toggle" id="btn-select-mode">Označit</button>
+      <button class="dots-btn" id="btn-sel-menu" title="Způsob výběru" aria-expanded="false">⋮</button>
       <button class="warn-toggle" id="btn-ignore-model">Ignorovat model</button>
       <button id="btn-reset-cam">Pohled</button>
       <button class="danger" id="btn-delete">Smazat</button>
     </div>
   </div>
 
-  <div class="select-toolbar" id="select-toolbar">
-    <span class="sel-count-badge" id="sel-count-badge">Vybráno: 1</span>
+  <div class="sel-modes-menu" id="sel-modes-menu">
+    <div class="sel-modes-title">Způsob výběru</div>
     <button class="sel-mode-btn active" data-sel-mode="finger">Prstem</button>
     <button class="sel-mode-btn" data-sel-mode="pen">Tužkou</button>
     <button class="sel-mode-btn" data-sel-mode="box">Obdélník</button>
+  </div>
+
+  <div class="select-toolbar" id="select-toolbar">
+    <span class="sel-count-badge" id="sel-count-badge">Vybráno: 1</span>
+    <button class="sel-mode-chip" id="btn-mode-chip" style="border:1px solid #cbd5e1;">Režim: Prstem</button>
     <button id="btn-clear-sel" style="padding:6px 8px;font-size:11px;">Zrušit</button>
     <button class="accent" id="btn-exit-select" style="padding:6px 9px;font-size:11px;">Hotovo</button>
   </div>
 
-  <div class="axis-hud">
-    <div><span class="ax-x">X</span> — vlevo / vpravo</div>
-    <div><span class="ax-y">Y</span> — nahoru / dolů</div>
-    <div><span class="ax-z">Z</span> — hloubka</div>
-    <div id="grid-zoom-info" style="color:#2563eb; font-weight:700; margin-top:3px;">Mřížka: 1 cm / 5 cm</div>
-    <div id="plane-side-info" style="color:#0f172a; font-weight:700; margin-top:1px;">Pohled: nad podložkou (+Y)</div>
+  <button class="hidden-pill" id="btn-show-hidden">Skryté (0) • Zobrazit</button>
+
+  <div class="model-context-menu" id="model-context-menu">
+    <div class="ctx-header">
+      <span id="ctx-title">Objekt</span>
+      <button id="ctx-close" style="padding:2px 6px;font-size:11px;border-radius:6px;">✕</button>
+    </div>
+    <div class="ctx-row">
+      <button class="ctx-btn" id="ctx-btn-solid">Těleso</button>
+      <button class="ctx-btn" id="ctx-btn-cutout">Výřez</button>
+    </div>
+    <button class="ctx-btn" id="ctx-btn-hide">Skrýt</button>
+    <button class="ctx-btn" id="ctx-btn-unhide-all" style="display:none;">Zobrazit skryté</button>
   </div>
 
   <div class="bottom-dock">
@@ -588,13 +715,13 @@
         TWO: THREE.TOUCH.DOLLY_PAN
       };
 
-      scene.add(new THREE.AmbientLight(0xffffff, 0.82));
-      const topLight = new THREE.DirectionalLight(0xffffff, 0.45);
-      topLight.position.set(200, 500, 180);
+      scene.add(new THREE.AmbientLight(0xffffff, 0.76));
+      const topLight = new THREE.DirectionalLight(0xffffff, 0.50);
+      topLight.position.set(220, 480, 180);
       scene.add(topLight);
 
-      const bottomLight = new THREE.DirectionalLight(0xffffff, 0.22);
-      bottomLight.position.set(-180, -400, -160);
+      const bottomLight = new THREE.DirectionalLight(0xffffff, 0.24);
+      bottomLight.position.set(-200, -380, -180);
       scene.add(bottomLight);
 
       /* === 3. PRŮHLEDNÁ MŘÍŽKOVÁ PODLOŽKA 50x50 CM + LEHKÁ DYNAMICKÁ MŘÍŽKA === */
@@ -818,6 +945,9 @@
       const selectedLabelEl = document.getElementById('selected-label');
       const btnIgnore = document.getElementById('btn-ignore-model');
       const btnSelectMode = document.getElementById('btn-select-mode');
+      const btnSelMenu = document.getElementById('btn-sel-menu');
+      const selModesMenu = document.getElementById('sel-modes-menu');
+      const btnModeChip = document.getElementById('btn-mode-chip');
       const btnClearSel = document.getElementById('btn-clear-sel');
       const btnExitSelect = document.getElementById('btn-exit-select');
       const selCountBadge = document.getElementById('sel-count-badge');
@@ -825,11 +955,20 @@
       const btnTypeSolid = document.getElementById('btn-type-solid');
       const btnTypeCutout = document.getElementById('btn-type-cutout');
       const btnCombine = document.getElementById('btn-combine');
+      const btnShowHidden = document.getElementById('btn-show-hidden');
+      const modelCtxMenu = document.getElementById('model-context-menu');
+      const ctxTitleEl = document.getElementById('ctx-title');
+      const ctxCloseBtn = document.getElementById('ctx-close');
+      const ctxBtnSolid = document.getElementById('ctx-btn-solid');
+      const ctxBtnCutout = document.getElementById('ctx-btn-cutout');
+      const ctxBtnHide = document.getElementById('ctx-btn-hide');
+      const ctxBtnUnhideAll = document.getElementById('ctx-btn-unhide-all');
       const selectionRectEl = document.getElementById('selection-rect');
       const strokeCanvas = document.getElementById('stroke-overlay');
       const strokeCtx = strokeCanvas.getContext('2d');
       const statusToastEl = document.getElementById('status-toast');
       let toastTimer = 0;
+      let contextTarget = null;
 
       function showStatusToast(msg, durationMs) {
         statusToastEl.textContent = msg;
@@ -872,9 +1011,9 @@
       BASE_GEOS.sphere.computeBoundingBox();
 
       const BASE_EDGES = {
-        box: new THREE.EdgesGeometry(BASE_GEOS.box),
-        cyl: new THREE.EdgesGeometry(BASE_GEOS.cyl),
-        sphere: new THREE.EdgesGeometry(BASE_GEOS.sphere)
+        box: new THREE.EdgesGeometry(BASE_GEOS.box, 35),
+        cyl: new THREE.EdgesGeometry(BASE_GEOS.cyl, 35),
+        sphere: null
       };
       const SHARED_EDGE_MAT = new THREE.LineBasicMaterial({ color: 0x0f172a });
       const SHARED_HOLE_EDGE_MAT = new THREE.LineBasicMaterial({
@@ -947,9 +1086,91 @@
 
         btnCombine.textContent = count >= 2 ? 'Spojit (' + count + ')' : 'Spojit';
 
+        updateHiddenUI();
         updateDropGuide();
         refreshMetricRows();
         requestRender();
+      }
+
+      function countHiddenObjects() {
+        let hidden = 0;
+        for (let i = 0; i < objects.length; i++) {
+          if (objects[i].userData.hidden || !objects[i].visible) hidden++;
+        }
+        return hidden;
+      }
+
+      function updateHiddenUI() {
+        const hiddenCount = countHiddenObjects();
+        btnShowHidden.classList.toggle('visible', hiddenCount > 0);
+        btnShowHidden.textContent = 'Skryté (' + hiddenCount + ') • Zobrazit';
+        ctxBtnUnhideAll.style.display = hiddenCount > 0 ? 'block' : 'none';
+        ctxBtnUnhideAll.textContent = 'Zobrazit skryté (' + hiddenCount + ')';
+      }
+
+      function getVisibleObjects() {
+        const list = [];
+        for (let i = 0; i < objects.length; i++) {
+          if (objects[i].visible && !objects[i].userData.hidden) {
+            list.push(objects[i]);
+          }
+        }
+        return list;
+      }
+
+      function hideObject(mesh) {
+        if (!mesh) return;
+        mesh.userData.hidden = true;
+        mesh.visible = false;
+        const idx = selectedObjects.indexOf(mesh);
+        if (idx !== -1) selectedObjects.splice(idx, 1);
+        syncSelectionUI();
+        showStatusToast('Skryto: ' + mesh.name);
+      }
+
+      function showAllHiddenObjects() {
+        let restored = 0;
+        for (let i = 0; i < objects.length; i++) {
+          if (objects[i].userData.hidden || !objects[i].visible) {
+            objects[i].userData.hidden = false;
+            objects[i].visible = true;
+            restored++;
+          }
+        }
+        if (restored > 0) {
+          syncSelectionUI();
+          showStatusToast('Zobrazeno skrytých tvarů: ' + restored);
+        }
+      }
+
+      function closeModelContextMenu() {
+        contextTarget = null;
+        modelCtxMenu.classList.remove('open');
+      }
+
+      function refreshModelContextMenu() {
+        if (!contextTarget) return;
+        const isCutout = Boolean(contextTarget.userData.isCutout);
+        ctxTitleEl.textContent = contextTarget.name + (isCutout ? ' (Výřez)' : '');
+        ctxBtnSolid.classList.toggle('active-solid', !isCutout);
+        ctxBtnCutout.classList.toggle('active-cutout', isCutout);
+        updateHiddenUI();
+      }
+
+      function openModelContextMenu(mesh, clientX, clientY) {
+        if (!mesh) return;
+        contextTarget = mesh;
+        refreshModelContextMenu();
+        modelCtxMenu.classList.add('open');
+
+        const rect = modelCtxMenu.getBoundingClientRect();
+        const pad = 10;
+        const maxLeft = Math.max(pad, window.innerWidth - rect.width - pad);
+        const maxTop = Math.max(pad, window.innerHeight - rect.height - 120);
+        const left = Math.min(Math.max(pad, clientX + 12), maxLeft);
+        const top = Math.min(Math.max(58, clientY - 24), maxTop);
+        modelCtxMenu.style.left = left + 'px';
+        modelCtxMenu.style.top = top + 'px';
       }
 
       function selectObject(mesh) {
@@ -1014,11 +1235,15 @@
         const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
         const mesh = new THREE.Mesh(geo, mat);
 
-        const edgeLine = new THREE.LineSegments(BASE_EDGES[shapeKey], SHARED_EDGE_MAT);
-        mesh.add(edgeLine);
+        let edgeLine = null;
+        if (BASE_EDGES[shapeKey]) {
+          edgeLine = new THREE.LineSegments(BASE_EDGES[shapeKey], SHARED_EDGE_MAT);
+          mesh.add(edgeLine);
+        }
 
         mesh.userData.edgeLine = edgeLine;
         mesh.userData.isCutout = false;
+        mesh.userData.hidden = false;
         mesh.userData.ownsGeo = false;
         mesh.userData.baseSize = { x: 40, y: 40, z: 40 };
         mesh.userData.size = { x: 40, y: 40, z: 40 };
@@ -1640,13 +1865,11 @@
 
           const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
           const resultMesh = new THREE.Mesh(combinedGeo, mat);
-          const edgeGeo = new THREE.EdgesGeometry(combinedGeo, 25);
-          const edgeLine = new THREE.LineSegments(edgeGeo, SHARED_EDGE_MAT);
-          resultMesh.add(edgeLine);
 
           resultMesh.position.copy(center);
-          resultMesh.userData.edgeLine = edgeLine;
+          resultMesh.userData.edgeLine = null;
           resultMesh.userData.isCutout = false;
+          resultMesh.userData.hidden = false;
           resultMesh.userData.ownsGeo = true;
           resultMesh.userData.baseSize = {
             x: Math.max(1, size.x),
@@ -1692,11 +1915,10 @@
 
               const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
               const resultMesh = new THREE.Mesh(mergedGeo, mat);
-              const edgeLine = new THREE.LineSegments(new THREE.EdgesGeometry(mergedGeo, 25), SHARED_EDGE_MAT);
-              resultMesh.add(edgeLine);
               resultMesh.position.copy(center);
-              resultMesh.userData.edgeLine = edgeLine;
+              resultMesh.userData.edgeLine = null;
               resultMesh.userData.isCutout = false;
+              resultMesh.userData.hidden = false;
               resultMesh.userData.ownsGeo = true;
               resultMesh.userData.baseSize = { x: Math.max(1, size.x), y: Math.max(1, size.y), z: Math.max(1, size.z) };
               resultMesh.userData.size = {
@@ -1744,7 +1966,8 @@
           if (idx !== -1) objects.splice(idx, 1);
         }
         selectedObjects.length = 0;
-        selectObject(objects[objects.length - 1] || null);
+        const remaining = getVisibleObjects();
+        selectObject(remaining[remaining.length - 1] || null);
       };
 
       document.getElementById('btn-reset-cam').onclick = function () {
@@ -1754,6 +1977,13 @@
         requestRender();
       };
 
+      function setSelModesMenuOpen(open) {
+        const isOpen = Boolean(open);
+        selModesMenu.classList.toggle('open', isOpen);
+        btnSelMenu.classList.toggle('open', isOpen);
+        btnSelMenu.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      }
+
       function setSelectMode(enabled) {
         selectMode = Boolean(enabled);
         if (selectMode && ignoreModel) {
@@ -1762,6 +1992,7 @@
           document.body.classList.remove('ignore-active');
           btnIgnore.textContent = 'Ignorovat model';
         }
+        closeModelContextMenu();
         btnSelectMode.classList.toggle('active', selectMode);
         document.body.classList.toggle('select-active', selectMode);
         btnSelectMode.textContent = selectMode ? 'Označit: ZAP' : 'Označit';
@@ -1778,21 +2009,84 @@
           pen: 'Režim „Označit“ (Tužkou) — jedním tahem stylusu vyber více tvarů',
           box: 'Režim „Označit“ (Obdélník) — natáhni rámeček kolem tvarů'
         };
+        const chipLabels = {
+          finger: 'Režim: Prstem ▾',
+          pen: 'Režim: Tužkou ▾',
+          box: 'Režim: Obdélník ▾'
+        };
         hintSelectEl.textContent = labels[selectMethod] || labels.finger;
+        btnModeChip.textContent = chipLabels[selectMethod] || chipLabels.finger;
       }
 
-      btnSelectMode.onclick = function () { setSelectMode(!selectMode); };
-      btnExitSelect.onclick = function () { setSelectMode(false); };
+      btnSelectMode.onclick = function () {
+        setSelModesMenuOpen(false);
+        setSelectMode(!selectMode);
+      };
+      btnExitSelect.onclick = function () {
+        setSelModesMenuOpen(false);
+        setSelectMode(false);
+      };
       btnClearSel.onclick = clearSelection;
+      btnSelMenu.onclick = function (ev) {
+        ev.stopPropagation();
+        closeModelContextMenu();
+        setSelModesMenuOpen(!selModesMenu.classList.contains('open'));
+      };
+      btnModeChip.onclick = function (ev) {
+        ev.stopPropagation();
+        closeModelContextMenu();
+        setSelModesMenuOpen(!selModesMenu.classList.contains('open'));
+      };
 
       document.querySelectorAll('.sel-mode-btn').forEach(function (btn) {
         btn.addEventListener('click', function () {
           document.querySelectorAll('.sel-mode-btn').forEach(function (b) { b.classList.remove('active'); });
           btn.classList.add('active');
           selectMethod = btn.dataset.selMode;
-          cancelSelectGesture();
-          updateSelectHint();
+          setSelModesMenuOpen(false);
+          if (!selectMode) {
+            setSelectMode(true);
+          } else {
+            cancelSelectGesture();
+            updateSelectHint();
+          }
         });
+      });
+
+      btnShowHidden.onclick = showAllHiddenObjects;
+      ctxCloseBtn.onclick = closeModelContextMenu;
+      ctxBtnSolid.onclick = function () {
+        if (!contextTarget) return;
+        contextTarget.userData.isCutout = false;
+        syncSelectionUI();
+        refreshModelContextMenu();
+      };
+      ctxBtnCutout.onclick = function () {
+        if (!contextTarget) return;
+        contextTarget.userData.isCutout = true;
+        syncSelectionUI();
+        refreshModelContextMenu();
+      };
+      ctxBtnHide.onclick = function () {
+        const target = contextTarget;
+        closeModelContextMenu();
+        if (target) hideObject(target);
+      };
+      ctxBtnUnhideAll.onclick = function () {
+        closeModelContextMenu();
+        showAllHiddenObjects();
+      };
+
+      document.addEventListener('pointerdown', function (e) {
+        if (selModesMenu.classList.contains('open') &&
+            !selModesMenu.contains(e.target) &&
+            e.target !== btnSelMenu &&
+            e.target !== btnModeChip) {
+          setSelModesMenuOpen(false);
+        }
+        if (modelCtxMenu.classList.contains('open') && !modelCtxMenu.contains(e.target)) {
+          closeModelContextMenu();
+        }
       });
 
       btnIgnore.onclick = function () {
@@ -1800,6 +2094,8 @@
         if (ignoreModel && selectMode) {
           setSelectMode(false);
         }
+        setSelModesMenuOpen(false);
+        closeModelContextMenu();
         btnIgnore.classList.toggle('active', ignoreModel);
         document.body.classList.toggle('ignore-active', ignoreModel);
         btnIgnore.textContent = ignoreModel ? 'Ignorovat: ZAP' : 'Ignorovat model';
@@ -1841,10 +2137,19 @@
       let dragStartScreen = { x: 0, y: 0 };
       let dragMaxDist = 0;
       let dragHitObj = null;
+      let longPressTimer = 0;
+      let longPressOriginPositions = [];
       const activePointers = new Set();
 
       // Stav pro gesta výběru v režimu "Označit"
       let selectGesture = null;
+
+      function clearLongPressTimer() {
+        if (longPressTimer) {
+          clearTimeout(longPressTimer);
+          longPressTimer = 0;
+        }
+      }
 
       function setPointerNDC(clientX, clientY) {
         const rect = renderer.domElement.getBoundingClientRect();
@@ -1855,7 +2160,7 @@
       function raycastAtClientXY(clientX, clientY) {
         setPointerNDC(clientX, clientY);
         raycaster.setFromCamera(pointer, camera);
-        const hits = raycaster.intersectObjects(objects, false);
+        const hits = raycaster.intersectObjects(getVisibleObjects(), false);
         return hits.length > 0 ? hits[0].object : null;
       }
 
@@ -1883,6 +2188,7 @@
 
         for (let i = 0; i < objects.length; i++) {
           const mesh = objects[i];
+          if (!mesh.visible || mesh.userData.hidden) continue;
           mesh.updateMatrixWorld(true);
           if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
           const bb = mesh.geometry.boundingBox;
@@ -1954,9 +2260,11 @@
       }
 
       function cancelObjectDrag() {
+        clearLongPressTimer();
         if (!isDraggingObject) return;
         isDraggingObject = false;
         dragGroupOffsets.length = 0;
+        longPressOriginPositions.length = 0;
         dragHitObj = null;
         controls.enabled = !selectMode;
         if (activeDragPointerId !== null && renderer.domElement.hasPointerCapture && renderer.domElement.hasPointerCapture(activeDragPointerId)) {
@@ -1968,6 +2276,8 @@
       renderer.domElement.addEventListener('pointerdown', function (e) {
         activePointers.add(e.pointerId);
         requestRender();
+        clearLongPressTimer();
+        closeModelContextMenu();
 
         if (e.pointerType === 'pen') {
           lastPenTime = performance.now();
@@ -2039,7 +2349,7 @@
         setPointerNDC(e.clientX, e.clientY);
         raycaster.setFromCamera(pointer, camera);
 
-        const hits = raycaster.intersectObjects(objects, false);
+        const hits = raycaster.intersectObjects(getVisibleObjects(), false);
         if (hits.length > 0) {
           const hitObj = hits[0].object;
           const alreadyInMulti = selectedObjects.length > 1 && selectedObjects.indexOf(hitObj) !== -1;
@@ -2058,6 +2368,9 @@
                 dz: m.position.z - hitObj.position.z
               };
             });
+            longPressOriginPositions = selectedObjects.map(function (m) {
+              return { mesh: m, x: m.position.x, z: m.position.z };
+            });
             dragStartScreen = { x: e.clientX, y: e.clientY };
             dragMaxDist = 0;
             dragHitObj = hitObj;
@@ -2067,6 +2380,25 @@
             if (renderer.domElement.setPointerCapture) {
               renderer.domElement.setPointerCapture(e.pointerId);
             }
+
+            // Dlouhé podržení (~520 ms bez tažení) otevře rychlé menu Těleso / Výřez / Skrýt
+            const pressX = e.clientX;
+            const pressY = e.clientY;
+            longPressTimer = setTimeout(function () {
+              longPressTimer = 0;
+              if (!isDraggingObject || dragMaxDist > 7 || activePointers.size !== 1 || selectMode || ignoreModel) return;
+              for (let i = 0; i < longPressOriginPositions.length; i++) {
+                const orig = longPressOriginPositions[i];
+                orig.mesh.position.x = orig.x;
+                orig.mesh.position.z = orig.z;
+              }
+              updateDropGuide();
+              refreshMetricRows();
+              requestRender();
+              cancelObjectDrag();
+              if (navigator.vibrate) navigator.vibrate(15);
+              openModelContextMenu(hitObj, pressX, pressY);
+            }, 520);
           }
         }
       });
@@ -2106,6 +2438,9 @@
 
         if (!isDraggingObject || e.pointerId !== activeDragPointerId || !selected || ignoreModel) return;
         dragMaxDist = Math.max(dragMaxDist, Math.hypot(e.clientX - dragStartScreen.x, e.clientY - dragStartScreen.y));
+        if (dragMaxDist > 7) {
+          clearLongPressTimer();
+        }
         setPointerNDC(e.clientX, e.clientY);
         raycaster.setFromCamera(pointer, camera);
 
@@ -2174,11 +2509,6 @@
       renderer.domElement.addEventListener('touchstart', requestRender, { passive: true });
 
       /* === 7. LOKÁLNÍ MŘÍŽKA KOLEM STŘEDU POHLEDU + RENDER ON DEMAND (ŠETŘÍ MOBIL) === */
-      const gridZoomInfo = document.getElementById('grid-zoom-info');
-      const planeSideInfo = document.getElementById('plane-side-info');
-      let lastZoomLabel = '';
-      let lastIsAbove = null;
-
       function updateDynamicGrid() {
         local1cm.position.x = snapValue(controls.target.x, 10);
         local1cm.position.z = snapValue(controls.target.z, 10);
@@ -2190,21 +2520,6 @@
         const alpha1mm = THREE.MathUtils.clamp((95 - dist) / 55, 0, 0.55);
         local1mm.material.opacity = alpha1mm;
         local1mm.visible = alpha1mm > 0.01;
-
-        const nextZoomLabel = dist < 95 ? 'Mřížka: 1 mm (okolí)' : 'Mřížka: 1 cm / 5 cm';
-        if (nextZoomLabel !== lastZoomLabel) {
-          lastZoomLabel = nextZoomLabel;
-          gridZoomInfo.textContent = nextZoomLabel;
-        }
-
-        const isAbove = camera.position.y >= 0;
-        if (isAbove !== lastIsAbove) {
-          lastIsAbove = isAbove;
-          planeSideInfo.textContent = isAbove
-            ? 'Pohled: nad podložkou (+Y)'
-            : 'Pohled: pod podložkou (-Y)';
-          planeSideInfo.style.color = isAbove ? '#2563eb' : '#0f172a';
-        }
       }
 
       let rafId = 0;
