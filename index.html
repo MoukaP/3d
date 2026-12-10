@@ -36,8 +36,9 @@
       right: 10px;
       z-index: 20;
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
-      align-items: center;
+      align-items: flex-start;
       gap: 6px;
       pointer-events: none;
     }
@@ -52,8 +53,9 @@
       font-weight: 600;
       color: #0f172a;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
     }
 
@@ -96,6 +98,76 @@
       background: #0f172a;
       border-color: #0f172a;
       color: #ffffff;
+    }
+
+    button.select-toggle.active {
+      background: #2563eb;
+      border-color: #1d4ed8;
+      color: #ffffff;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+      transform: none;
+    }
+
+    .select-toolbar {
+      position: fixed;
+      top: 56px;
+      right: 10px;
+      z-index: 21;
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1.5px solid #2563eb;
+      border-radius: 12px;
+      padding: 6px 8px;
+      box-shadow: 0 4px 16px rgba(37, 99, 235, 0.14);
+      max-width: calc(100vw - 20px);
+    }
+
+    .select-active .select-toolbar {
+      display: flex;
+    }
+
+    .sel-mode-btn {
+      padding: 6px 9px;
+      font-size: 11px;
+      border-radius: 8px;
+      background: #f1f5f9;
+    }
+
+    .sel-mode-btn.active {
+      background: #2563eb;
+      border-color: #1d4ed8;
+      color: #ffffff;
+    }
+
+    .sel-count-badge {
+      font-size: 11px;
+      font-weight: 800;
+      color: #2563eb;
+      padding: 0 4px;
+    }
+
+    #selection-rect {
+      display: none;
+      position: fixed;
+      z-index: 18;
+      border: 1.5px solid #2563eb;
+      background: rgba(37, 99, 235, 0.13);
+      border-radius: 3px;
+      pointer-events: none;
+    }
+
+    #stroke-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 17;
+      pointer-events: none;
     }
 
     button.danger {
@@ -286,6 +358,76 @@
       display: block;
     }
 
+    .hint-select {
+      font-size: 11px;
+      font-weight: 600;
+      color: #1e3a8a;
+      background: #eff6ff;
+      border-bottom: 1px solid #bfdbfe;
+      padding: 5px 12px;
+      display: none;
+    }
+
+    .select-active .hint-select {
+      display: block;
+    }
+
+    .dock-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .role-toggle {
+      display: inline-flex;
+      background: #e2e8f0;
+      border-radius: 9px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .role-btn {
+      border: none;
+      background: transparent;
+      color: #475569;
+      padding: 5px 10px;
+      font-size: 11px;
+      border-radius: 7px;
+    }
+
+    .role-btn.active-solid {
+      background: #0f172a;
+      color: #ffffff;
+    }
+
+    .role-btn.active-cutout {
+      background: #2563eb;
+      color: #ffffff;
+    }
+
+    #status-toast {
+      display: none;
+      position: fixed;
+      top: 108px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 95;
+      background: rgba(15, 23, 42, 0.94);
+      color: #ffffff;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.18);
+      pointer-events: none;
+      max-width: calc(100vw - 24px);
+      text-align: center;
+    }
+
     #error-banner {
       display: none;
       position: fixed;
@@ -303,6 +445,9 @@
 </head>
 <body>
   <div id="canvas-wrap"></div>
+  <canvas id="stroke-overlay"></canvas>
+  <div id="selection-rect"></div>
+  <div id="status-toast"></div>
   <div id="error-banner"></div>
 
   <div class="top-bar">
@@ -312,10 +457,20 @@
     </div>
 
     <div class="pill">
+      <button class="select-toggle" id="btn-select-mode">Označit</button>
       <button class="warn-toggle" id="btn-ignore-model">Ignorovat model</button>
       <button id="btn-reset-cam">Pohled</button>
       <button class="danger" id="btn-delete">Smazat</button>
     </div>
+  </div>
+
+  <div class="select-toolbar" id="select-toolbar">
+    <span class="sel-count-badge" id="sel-count-badge">Vybráno: 1</span>
+    <button class="sel-mode-btn active" data-sel-mode="finger">Prstem</button>
+    <button class="sel-mode-btn" data-sel-mode="pen">Tužkou</button>
+    <button class="sel-mode-btn" data-sel-mode="box">Obdélník</button>
+    <button id="btn-clear-sel" style="padding:6px 8px;font-size:11px;">Zrušit</button>
+    <button class="accent" id="btn-exit-select" style="padding:6px 9px;font-size:11px;">Hotovo</button>
   </div>
 
   <div class="axis-hud">
@@ -329,6 +484,17 @@
   <div class="bottom-dock">
     <div class="hint-locked">
       Režim „Ignorovat model“ je zapnutý — kamera se hýbe volně, model je zamčený.
+    </div>
+    <div class="hint-select" id="hint-select">
+      Režim „Označit“ — tahem prstem označ více tvarů (kamera je zamčená).
+    </div>
+
+    <div class="dock-actions">
+      <div class="role-toggle" aria-label="Typ tvaru">
+        <button class="role-btn" id="btn-type-solid">Těleso</button>
+        <button class="role-btn" id="btn-type-cutout">Výřez</button>
+      </div>
+      <button class="accent" id="btn-combine">Spojit</button>
     </div>
 
     <div class="panel active" id="panel-shapes">
@@ -634,17 +800,56 @@
       }
       scene.add(createFusionAxes(130));
 
-      /* === 4. OBJEKTY, ŠOUPÁNÍ PRSTEM A REŽIM "IGNOROVAT MODEL" === */
+      /* === 4. OBJEKTY, MULTI-VÝBĚR, TĚLESO/VÝŘEZ A SPOJENÍ (CSG) === */
       const objects = [];
+      const selectedObjects = [];
+      const previewObjects = new Set();
       let selected = null;
       let ignoreModel = false;
+      let selectMode = false;
+      let selectMethod = 'finger'; // 'finger' | 'pen' | 'box'
+      let lastPenTime = 0;
       let shapeCounter = 1;
+      let combinedCounter = 1;
 
       let sizeSnap = 1;
       let posSnap = 1;
 
       const selectedLabelEl = document.getElementById('selected-label');
       const btnIgnore = document.getElementById('btn-ignore-model');
+      const btnSelectMode = document.getElementById('btn-select-mode');
+      const btnClearSel = document.getElementById('btn-clear-sel');
+      const btnExitSelect = document.getElementById('btn-exit-select');
+      const selCountBadge = document.getElementById('sel-count-badge');
+      const hintSelectEl = document.getElementById('hint-select');
+      const btnTypeSolid = document.getElementById('btn-type-solid');
+      const btnTypeCutout = document.getElementById('btn-type-cutout');
+      const btnCombine = document.getElementById('btn-combine');
+      const selectionRectEl = document.getElementById('selection-rect');
+      const strokeCanvas = document.getElementById('stroke-overlay');
+      const strokeCtx = strokeCanvas.getContext('2d');
+      const statusToastEl = document.getElementById('status-toast');
+      let toastTimer = 0;
+
+      function showStatusToast(msg, durationMs) {
+        statusToastEl.textContent = msg;
+        statusToastEl.style.display = 'block';
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          statusToastEl.style.display = 'none';
+          toastTimer = 0;
+        }, durationMs || 3200);
+      }
+
+      function resizeStrokeOverlay() {
+        strokeCanvas.width = window.innerWidth;
+        strokeCanvas.height = window.innerHeight;
+      }
+      resizeStrokeOverlay();
+
+      function clearStrokeOverlay() {
+        strokeCtx.clearRect(0, 0, strokeCanvas.width, strokeCanvas.height);
+      }
 
       function snapValue(val, step) {
         if (!step || step <= 0) return Number(val.toFixed(2));
@@ -662,27 +867,142 @@
         cyl: new THREE.CylinderGeometry(20, 20, 40, 20),
         sphere: new THREE.SphereGeometry(20, 16, 12)
       };
+      BASE_GEOS.box.computeBoundingBox();
+      BASE_GEOS.cyl.computeBoundingBox();
+      BASE_GEOS.sphere.computeBoundingBox();
+
       const BASE_EDGES = {
         box: new THREE.EdgesGeometry(BASE_GEOS.box),
         cyl: new THREE.EdgesGeometry(BASE_GEOS.cyl),
         sphere: new THREE.EdgesGeometry(BASE_GEOS.sphere)
       };
       const SHARED_EDGE_MAT = new THREE.LineBasicMaterial({ color: 0x0f172a });
+      const SHARED_HOLE_EDGE_MAT = new THREE.LineBasicMaterial({
+        color: 0x0284c7,
+        transparent: true,
+        opacity: 0.78
+      });
+      const SHARED_HOLE_SEL_EDGE_MAT = new THREE.LineBasicMaterial({
+        color: 0x1d4ed8,
+        transparent: true,
+        opacity: 0.95
+      });
       const SHAPE_LABELS = { box: 'Krychle', cyl: 'Válec', sphere: 'Koule' };
 
-      function selectObject(mesh) {
-        if (ignoreModel) return;
-        if (selected && selected.material) {
-          selected.material.color.setHex(0xffffff);
+      function refreshObjectAppearance(mesh) {
+        if (!mesh || !mesh.material) return;
+        const isSel = selectedObjects.indexOf(mesh) !== -1 || previewObjects.has(mesh);
+        const isCutout = Boolean(mesh.userData.isCutout);
+        const edgeLine = mesh.userData.edgeLine;
+
+        if (isCutout) {
+          mesh.material.color.setHex(isSel ? 0x2563eb : 0x38bdf8);
+          mesh.material.transparent = true;
+          mesh.material.opacity = isSel ? 0.46 : 0.30;
+          mesh.material.depthWrite = false;
+          mesh.renderOrder = 2;
+          if (edgeLine) {
+            edgeLine.material = isSel ? SHARED_HOLE_SEL_EDGE_MAT : SHARED_HOLE_EDGE_MAT;
+          }
+        } else {
+          mesh.material.color.setHex(isSel ? 0x2563eb : 0xffffff);
+          mesh.material.transparent = false;
+          mesh.material.opacity = 1;
+          mesh.material.depthWrite = true;
+          mesh.renderOrder = 0;
+          if (edgeLine) {
+            edgeLine.material = SHARED_EDGE_MAT;
+          }
         }
-        selected = mesh || null;
-        if (selected && selected.material) {
-          selected.material.color.setHex(0x2563eb);
+        mesh.material.needsUpdate = true;
+      }
+
+      function syncSelectionUI() {
+        selected = selectedObjects[selectedObjects.length - 1] || null;
+        for (let i = 0; i < objects.length; i++) {
+          refreshObjectAppearance(objects[i]);
         }
-        selectedLabelEl.textContent = selected ? selected.name : 'Žádný tvar';
+
+        const count = selectedObjects.length;
+        selCountBadge.textContent = 'Vybráno: ' + count;
+
+        if (count === 0) {
+          selectedLabelEl.textContent = 'Žádný tvar';
+        } else if (count === 1) {
+          selectedLabelEl.textContent = selected.name + (selected.userData.isCutout ? ' (Výřez)' : '');
+        } else {
+          let solidsCount = 0;
+          let holesCount = 0;
+          for (let i = 0; i < count; i++) {
+            if (selectedObjects[i].userData.isCutout) holesCount++;
+            else solidsCount++;
+          }
+          selectedLabelEl.textContent = 'Vybráno: ' + count + ' (' + solidsCount + 'T / ' + holesCount + 'V)';
+        }
+
+        btnTypeSolid.disabled = count === 0;
+        btnTypeCutout.disabled = count === 0;
+        btnTypeSolid.classList.toggle('active-solid', count > 0 && selectedObjects.every(function (m) { return !m.userData.isCutout; }));
+        btnTypeCutout.classList.toggle('active-cutout', count > 0 && selectedObjects.every(function (m) { return Boolean(m.userData.isCutout); }));
+
+        btnCombine.textContent = count >= 2 ? 'Spojit (' + count + ')' : 'Spojit';
+
         updateDropGuide();
         refreshMetricRows();
         requestRender();
+      }
+
+      function selectObject(mesh) {
+        if (ignoreModel) return;
+        selectedObjects.length = 0;
+        if (mesh) selectedObjects.push(mesh);
+        syncSelectionUI();
+      }
+
+      function addToSelection(mesh) {
+        if (!mesh || ignoreModel) return false;
+        if (selectedObjects.indexOf(mesh) === -1) {
+          selectedObjects.push(mesh);
+          syncSelectionUI();
+          return true;
+        }
+        return false;
+      }
+
+      function toggleInSelection(mesh) {
+        if (!mesh || ignoreModel) return;
+        const idx = selectedObjects.indexOf(mesh);
+        if (idx === -1) {
+          selectedObjects.push(mesh);
+        } else {
+          selectedObjects.splice(idx, 1);
+        }
+        syncSelectionUI();
+      }
+
+      function clearSelection() {
+        if (selectedObjects.length === 0) return;
+        selectedObjects.length = 0;
+        syncSelectionUI();
+      }
+
+      function setSelectedCutout(isCutout) {
+        if (ignoreModel || selectedObjects.length === 0) return;
+        for (let i = 0; i < selectedObjects.length; i++) {
+          selectedObjects[i].userData.isCutout = Boolean(isCutout);
+        }
+        syncSelectionUI();
+      }
+
+      function disposeObjectResources(mesh) {
+        if (!mesh) return;
+        if (mesh.material) mesh.material.dispose();
+        if (mesh.userData && mesh.userData.ownsGeo) {
+          if (mesh.geometry) mesh.geometry.dispose();
+          if (mesh.userData.edgeLine && mesh.userData.edgeLine.geometry) {
+            mesh.userData.edgeLine.geometry.dispose();
+          }
+        }
       }
 
       function addShape(type) {
@@ -697,6 +1017,10 @@
         const edgeLine = new THREE.LineSegments(BASE_EDGES[shapeKey], SHARED_EDGE_MAT);
         mesh.add(edgeLine);
 
+        mesh.userData.edgeLine = edgeLine;
+        mesh.userData.isCutout = false;
+        mesh.userData.ownsGeo = false;
+        mesh.userData.baseSize = { x: 40, y: 40, z: 40 };
         mesh.userData.size = { x: 40, y: 40, z: 40 };
         mesh.name = label + ' #' + shapeCounter++;
 
@@ -711,10 +1035,11 @@
       function applySizeToObject(mesh) {
         if (!mesh) return;
         const s = mesh.userData.size;
+        const b = mesh.userData.baseSize || { x: 40, y: 40, z: 40 };
         mesh.scale.set(
-          Math.max(1, s.x) / 40,
-          Math.max(1, s.y) / 40,
-          Math.max(1, s.z) / 40
+          Math.max(1, s.x) / Math.max(0.01, b.x),
+          Math.max(1, s.y) / Math.max(0.01, b.y),
+          Math.max(1, s.z) / Math.max(0.01, b.z)
         );
       }
 
@@ -885,18 +1210,540 @@
         rowControllers.forEach(function (r) { r.update(); });
       }
 
-      /* === 6. OVLÁDÁNÍ PRSTEM: DOTKNEŠ SE OBJEKTU A ŠOUPÁŠ S NÍM === */
+      /* === 6. OVLÁDÁNÍ PRSTEM, MULTI-VÝBĚR (PRST / TUŽKA / OBDÉLNÍK) A CSG SPOJIT === */
       document.getElementById('add-box').onclick = function () { addShape('box'); };
       document.getElementById('add-cyl').onclick = function () { addShape('cyl'); };
       document.getElementById('add-sphere').onclick = function () { addShape('sphere'); };
 
+      btnTypeSolid.onclick = function () { setSelectedCutout(false); };
+      btnTypeCutout.onclick = function () { setSelectedCutout(true); };
+
+      // Samostatný BSP CSG engine pro Three.js BufferGeometry (s ochranou proti zacyklení na mobilu)
+      const CSG_EPS = 1e-4;
+
+      function CsgVertex(pos, normal) {
+        this.pos = pos;
+        this.normal = normal;
+      }
+      CsgVertex.prototype.clone = function () {
+        return new CsgVertex(this.pos.clone(), this.normal.clone());
+      };
+      CsgVertex.prototype.flip = function () {
+        this.normal.negate();
+      };
+      CsgVertex.prototype.interpolate = function (other, t) {
+        const pos = new THREE.Vector3().lerpVectors(this.pos, other.pos, t);
+        const normal = new THREE.Vector3().lerpVectors(this.normal, other.normal, t);
+        if (normal.lengthSq() > 1e-12) normal.normalize();
+        return new CsgVertex(pos, normal);
+      };
+
+      function CsgPlane(normal, w) {
+        this.normal = normal;
+        this.w = w;
+      }
+      CsgPlane.fromPoints = function (a, b, c) {
+        const ab = new THREE.Vector3().subVectors(b, a);
+        const ac = new THREE.Vector3().subVectors(c, a);
+        const n = new THREE.Vector3().crossVectors(ab, ac);
+        const lenSq = n.lengthSq();
+        if (lenSq < 1e-10) return null;
+        n.divideScalar(Math.sqrt(lenSq));
+        return new CsgPlane(n, n.dot(a));
+      };
+      CsgPlane.prototype.clone = function () {
+        return new CsgPlane(this.normal.clone(), this.w);
+      };
+      CsgPlane.prototype.flip = function () {
+        this.normal.negate();
+        this.w = -this.w;
+      };
+      CsgPlane.prototype.splitPolygon = function (polygon, coplanarFront, coplanarBack, front, back) {
+        const COPLANAR = 0;
+        const FRONT = 1;
+        const BACK = 2;
+        const SPANNING = 3;
+
+        let polygonType = 0;
+        const types = [];
+        const verts = polygon.vertices;
+        for (let i = 0; i < verts.length; i++) {
+          const t = this.normal.dot(verts[i].pos) - this.w;
+          const type = t < -CSG_EPS ? BACK : t > CSG_EPS ? FRONT : COPLANAR;
+          polygonType |= type;
+          types.push(type);
+        }
+
+        if (polygonType === COPLANAR) {
+          (this.normal.dot(polygon.plane.normal) > 0 ? coplanarFront : coplanarBack).push(polygon);
+        } else if (polygonType === FRONT) {
+          front.push(polygon);
+        } else if (polygonType === BACK) {
+          back.push(polygon);
+        } else if (polygonType === SPANNING) {
+          const f = [];
+          const b = [];
+          for (let i = 0; i < verts.length; i++) {
+            const j = (i + 1) % verts.length;
+            const ti = types[i];
+            const tj = types[j];
+            const vi = verts[i];
+            const vj = verts[j];
+            if (ti !== BACK) f.push(vi);
+            if (ti !== FRONT) b.push(ti !== BACK ? vi.clone() : vi);
+            if ((ti | tj) === SPANNING) {
+              const denom = this.normal.dot(new THREE.Vector3().subVectors(vj.pos, vi.pos));
+              let t = Math.abs(denom) > 1e-12 ? (this.w - this.normal.dot(vi.pos)) / denom : 0.5;
+              if (t < 0) t = 0;
+              if (t > 1) t = 1;
+              const v = vi.interpolate(vj, t);
+              f.push(v);
+              b.push(v.clone());
+            }
+          }
+          if (f.length >= 3) {
+            const pf = new CsgPolygon(f);
+            if (pf.plane) front.push(pf);
+          }
+          if (b.length >= 3) {
+            const pb = new CsgPolygon(b);
+            if (pb.plane) back.push(pb);
+          }
+        }
+      };
+
+      function CsgPolygon(vertices) {
+        this.vertices = vertices;
+        this.plane = vertices.length >= 3
+          ? CsgPlane.fromPoints(vertices[0].pos, vertices[1].pos, vertices[2].pos)
+          : null;
+      }
+      CsgPolygon.prototype.clone = function () {
+        return new CsgPolygon(this.vertices.map(function (v) { return v.clone(); }));
+      };
+      CsgPolygon.prototype.flip = function () {
+        this.vertices.reverse().forEach(function (v) { v.flip(); });
+        if (this.plane) this.plane.flip();
+      };
+
+      function CsgNode(polygons) {
+        this.plane = null;
+        this.front = null;
+        this.back = null;
+        this.polygons = [];
+        if (polygons && polygons.length) this.build(polygons);
+      }
+      CsgNode.prototype.clone = function () {
+        const root = new CsgNode();
+        const stack = [{ src: this, dst: root }];
+        while (stack.length > 0) {
+          const item = stack.pop();
+          const s = item.src;
+          const d = item.dst;
+          d.plane = s.plane ? s.plane.clone() : null;
+          d.polygons = s.polygons.map(function (p) { return p.clone(); });
+          if (s.front) {
+            d.front = new CsgNode();
+            stack.push({ src: s.front, dst: d.front });
+          }
+          if (s.back) {
+            d.back = new CsgNode();
+            stack.push({ src: s.back, dst: d.back });
+          }
+        }
+        return root;
+      };
+      CsgNode.prototype.invert = function () {
+        const stack = [this];
+        while (stack.length > 0) {
+          const node = stack.pop();
+          for (let i = 0; i < node.polygons.length; i++) {
+            node.polygons[i].flip();
+          }
+          if (node.plane) node.plane.flip();
+          const tmp = node.front;
+          node.front = node.back;
+          node.back = tmp;
+          if (node.front) stack.push(node.front);
+          if (node.back) stack.push(node.back);
+        }
+      };
+      CsgNode.prototype.clipPolygons = function (polygons) {
+        if (!this.plane) return polygons.slice();
+        const result = [];
+        const stack = [{ node: this, polys: polygons }];
+        while (stack.length > 0) {
+          const item = stack.pop();
+          const node = item.node;
+          const list = item.polys;
+          if (!node.plane) {
+            for (let i = 0; i < list.length; i++) result.push(list[i]);
+            continue;
+          }
+          const front = [];
+          const back = [];
+          for (let i = 0; i < list.length; i++) {
+            node.plane.splitPolygon(list[i], front, back, front, back);
+          }
+          if (front.length > 0) {
+            if (node.front) stack.push({ node: node.front, polys: front });
+            else {
+              for (let i = 0; i < front.length; i++) result.push(front[i]);
+            }
+          }
+          if (back.length > 0 && node.back) {
+            stack.push({ node: node.back, polys: back });
+          }
+        }
+        return result;
+      };
+      CsgNode.prototype.clipTo = function (bsp) {
+        const stack = [this];
+        while (stack.length > 0) {
+          const node = stack.pop();
+          node.polygons = bsp.clipPolygons(node.polygons);
+          if (node.front) stack.push(node.front);
+          if (node.back) stack.push(node.back);
+        }
+      };
+      CsgNode.prototype.allPolygons = function () {
+        const polygons = [];
+        const stack = [this];
+        while (stack.length > 0) {
+          const node = stack.pop();
+          for (let i = 0; i < node.polygons.length; i++) {
+            polygons.push(node.polygons[i]);
+          }
+          if (node.back) stack.push(node.back);
+          if (node.front) stack.push(node.front);
+        }
+        return polygons;
+      };
+      CsgNode.prototype.build = function (polygons) {
+        if (!polygons || !polygons.length) return;
+        const stack = [{ node: this, polys: polygons }];
+        let budget = 0;
+        while (stack.length > 0) {
+          const item = stack.pop();
+          const node = item.node;
+          const list = item.polys;
+          if (!list.length) continue;
+          budget += list.length;
+          if (budget > 180000) {
+            throw new Error('CSG_TOO_COMPLEX');
+          }
+          if (!node.plane) {
+            const pivot = list[list.length >> 1];
+            node.plane = pivot.plane.clone();
+          }
+          const front = [];
+          const back = [];
+          for (let i = 0; i < list.length; i++) {
+            node.plane.splitPolygon(list[i], node.polygons, node.polygons, front, back);
+          }
+          if (front.length > 0) {
+            if (!node.front) node.front = new CsgNode();
+            stack.push({ node: node.front, polys: front });
+          }
+          if (back.length > 0) {
+            if (!node.back) node.back = new CsgNode();
+            stack.push({ node: node.back, polys: back });
+          }
+        }
+      };
+
+      function CSGWrap(polygons) {
+        this.polygons = polygons || [];
+      }
+      CSGWrap.prototype.clone = function () {
+        return new CSGWrap(this.polygons.map(function (p) { return p.clone(); }));
+      };
+      CSGWrap.prototype.union = function (other) {
+        const a = new CsgNode(this.clone().polygons);
+        const b = new CsgNode(other.clone().polygons);
+        a.clipTo(b);
+        b.clipTo(a);
+        b.invert();
+        b.clipTo(a);
+        b.invert();
+        a.build(b.allPolygons());
+        return new CSGWrap(a.allPolygons());
+      };
+      CSGWrap.prototype.subtract = function (other) {
+        const a = new CsgNode(this.clone().polygons);
+        const b = new CsgNode(other.clone().polygons);
+        a.invert();
+        a.clipTo(b);
+        b.clipTo(a);
+        b.invert();
+        b.clipTo(a);
+        b.invert();
+        a.build(b.allPolygons());
+        a.invert();
+        return new CSGWrap(a.allPolygons());
+      };
+      CSGWrap.fromGeometry = function (worldGeo) {
+        const geo = worldGeo.index ? worldGeo.toNonIndexed() : worldGeo;
+        const pos = geo.attributes.position;
+        const norm = geo.attributes.normal;
+        const polygons = [];
+        for (let i = 0; i + 2 < pos.count; i += 3) {
+          const verts = [];
+          for (let k = 0; k < 3; k++) {
+            const idx = i + k;
+            const p = new THREE.Vector3(pos.getX(idx), pos.getY(idx), pos.getZ(idx));
+            const n = norm
+              ? new THREE.Vector3(norm.getX(idx), norm.getY(idx), norm.getZ(idx))
+              : new THREE.Vector3(0, 1, 0);
+            verts.push(new CsgVertex(p, n));
+          }
+          const poly = new CsgPolygon(verts);
+          if (poly.plane) polygons.push(poly);
+        }
+        return new CSGWrap(polygons);
+      };
+      CSGWrap.toGeometry = function (csg) {
+        const positions = [];
+        const polys = csg.polygons;
+        for (let i = 0; i < polys.length; i++) {
+          const verts = polys[i].vertices;
+          for (let j = 2; j < verts.length; j++) {
+            const v0 = verts[0].pos;
+            const v1 = verts[j - 1].pos;
+            const v2 = verts[j].pos;
+            positions.push(v0.x, v0.y, v0.z, v1.x, v1.y, v1.z, v2.x, v2.y, v2.z);
+          }
+        }
+        if (positions.length === 0) return null;
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.computeVertexNormals();
+        geo.computeBoundingBox();
+        return geo;
+      };
+
+      function getMeshWorldGeoAndBox(mesh) {
+        mesh.updateMatrixWorld(true);
+        const nonIdx = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+        nonIdx.applyMatrix4(mesh.matrixWorld);
+        nonIdx.computeVertexNormals();
+        nonIdx.computeBoundingBox();
+        return { geo: nonIdx, box: nonIdx.boundingBox.clone() };
+      }
+
+      function mergeWorldGeometries(geos) {
+        let totalFloats = 0;
+        for (let i = 0; i < geos.length; i++) {
+          totalFloats += geos[i].attributes.position.count * 3;
+        }
+        const mergedPos = new Float32Array(totalFloats);
+        let offset = 0;
+        for (let i = 0; i < geos.length; i++) {
+          const arr = geos[i].attributes.position.array;
+          mergedPos.set(arr, offset);
+          offset += arr.length;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(mergedPos, 3));
+        geo.computeVertexNormals();
+        geo.computeBoundingBox();
+        return geo;
+      }
+
+      function combineSelectedObjects() {
+        if (ignoreModel) return;
+        if (selectedObjects.length < 2) {
+          showStatusToast('Vyber alespoň 2 tvary ke spojení.');
+          return;
+        }
+
+        const solids = [];
+        const cutouts = [];
+        for (let i = 0; i < selectedObjects.length; i++) {
+          if (selectedObjects[i].userData.isCutout) cutouts.push(selectedObjects[i]);
+          else solids.push(selectedObjects[i]);
+        }
+
+        if (solids.length === 0) {
+          showStatusToast('Pro spojení vyber alespoň jedno těleso (ne jen výřezy).');
+          return;
+        }
+
+        const itemsToDispose = [];
+        try {
+          const solidPrepared = solids.map(getMeshWorldGeoAndBox);
+          const cutoutPrepared = cutouts.map(getMeshWorldGeoAndBox);
+          solidPrepared.forEach(function (p) { itemsToDispose.push(p.geo); });
+          cutoutPrepared.forEach(function (p) { itemsToDispose.push(p.geo); });
+
+          // Sesbíráme disjunktní skupiny těles: překrývající se spojíme přes CSG, oddělená sloučíme bez zbytečných řezů
+          const groups = [];
+          for (let i = 0; i < solidPrepared.length; i++) {
+            const item = solidPrepared[i];
+            const intersectingGroupIndices = [];
+            for (let g = 0; g < groups.length; g++) {
+              if (groups[g].box.intersectsBox(item.box)) {
+                intersectingGroupIndices.push(g);
+              }
+            }
+            if (intersectingGroupIndices.length === 0) {
+              groups.push({
+                csg: CSGWrap.fromGeometry(item.geo),
+                box: item.box.clone()
+              });
+            } else {
+              let mergedCsg = CSGWrap.fromGeometry(item.geo);
+              const mergedBox = item.box.clone();
+              for (let idx = intersectingGroupIndices.length - 1; idx >= 0; idx--) {
+                const gIdx = intersectingGroupIndices[idx];
+                mergedCsg = groups[gIdx].csg.union(mergedCsg);
+                mergedBox.union(groups[gIdx].box);
+                groups.splice(gIdx, 1);
+              }
+              groups.push({ csg: mergedCsg, box: mergedBox });
+            }
+          }
+
+          // Odečteme výřezy pouze od skupin, se kterými se jejich obalové boxy překrývají
+          const finalGeos = [];
+          for (let g = 0; g < groups.length; g++) {
+            let groupCsg = groups[g].csg;
+            const groupBox = groups[g].box;
+            for (let c = 0; c < cutoutPrepared.length; c++) {
+              if (groupBox.intersectsBox(cutoutPrepared[c].box)) {
+                const cutCsg = CSGWrap.fromGeometry(cutoutPrepared[c].geo);
+                groupCsg = groupCsg.subtract(cutCsg);
+              }
+            }
+            const gGeo = CSGWrap.toGeometry(groupCsg);
+            if (gGeo) {
+              finalGeos.push(gGeo);
+              itemsToDispose.push(gGeo);
+            }
+          }
+
+          if (finalGeos.length === 0) {
+            showStatusToast('Výsledek je prázdný (výřez odstranil celé těleso).');
+            return;
+          }
+
+          const combinedGeo = finalGeos.length === 1 ? finalGeos[0].clone() : mergeWorldGeometries(finalGeos);
+          combinedGeo.computeBoundingBox();
+          const box = combinedGeo.boundingBox;
+          const center = new THREE.Vector3();
+          const size = new THREE.Vector3();
+          box.getCenter(center);
+          box.getSize(size);
+
+          combinedGeo.translate(-center.x, -center.y, -center.z);
+          combinedGeo.computeBoundingBox();
+
+          const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+          const resultMesh = new THREE.Mesh(combinedGeo, mat);
+          const edgeGeo = new THREE.EdgesGeometry(combinedGeo, 25);
+          const edgeLine = new THREE.LineSegments(edgeGeo, SHARED_EDGE_MAT);
+          resultMesh.add(edgeLine);
+
+          resultMesh.position.copy(center);
+          resultMesh.userData.edgeLine = edgeLine;
+          resultMesh.userData.isCutout = false;
+          resultMesh.userData.ownsGeo = true;
+          resultMesh.userData.baseSize = {
+            x: Math.max(1, size.x),
+            y: Math.max(1, size.y),
+            z: Math.max(1, size.z)
+          };
+          resultMesh.userData.size = {
+            x: Number(Math.max(1, size.x).toFixed(1)),
+            y: Number(Math.max(1, size.y).toFixed(1)),
+            z: Number(Math.max(1, size.z).toFixed(1))
+          };
+          resultMesh.name = 'Spojený #' + combinedCounter++;
+
+          // Odstraníme původní vybrané objekty a přidáme spojený výsledek
+          const toRemove = selectedObjects.slice();
+          for (let i = 0; i < toRemove.length; i++) {
+            const m = toRemove[i];
+            scene.remove(m);
+            disposeObjectResources(m);
+            const idx = objects.indexOf(m);
+            if (idx !== -1) objects.splice(idx, 1);
+          }
+
+          scene.add(resultMesh);
+          objects.push(resultMesh);
+          selectObject(resultMesh);
+          showStatusToast('Spojeno: ' + resultMesh.name);
+        } catch (err) {
+          // Bezpečný fallback: pokud jsou jen tělesa bez výřezů, sloučíme jejich geometrie přímo
+          if (cutouts.length === 0 && solids.length >= 2) {
+            try {
+              const fallbackPrepared = solids.map(getMeshWorldGeoAndBox);
+              const mergedGeo = mergeWorldGeometries(fallbackPrepared.map(function (p) { return p.geo; }));
+              fallbackPrepared.forEach(function (p) { p.geo.dispose(); });
+              mergedGeo.computeBoundingBox();
+              const box = mergedGeo.boundingBox;
+              const center = new THREE.Vector3();
+              const size = new THREE.Vector3();
+              box.getCenter(center);
+              box.getSize(size);
+              mergedGeo.translate(-center.x, -center.y, -center.z);
+              mergedGeo.computeBoundingBox();
+
+              const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+              const resultMesh = new THREE.Mesh(mergedGeo, mat);
+              const edgeLine = new THREE.LineSegments(new THREE.EdgesGeometry(mergedGeo, 25), SHARED_EDGE_MAT);
+              resultMesh.add(edgeLine);
+              resultMesh.position.copy(center);
+              resultMesh.userData.edgeLine = edgeLine;
+              resultMesh.userData.isCutout = false;
+              resultMesh.userData.ownsGeo = true;
+              resultMesh.userData.baseSize = { x: Math.max(1, size.x), y: Math.max(1, size.y), z: Math.max(1, size.z) };
+              resultMesh.userData.size = {
+                x: Number(Math.max(1, size.x).toFixed(1)),
+                y: Number(Math.max(1, size.y).toFixed(1)),
+                z: Number(Math.max(1, size.z).toFixed(1))
+              };
+              resultMesh.name = 'Spojený #' + combinedCounter++;
+
+              const toRemove = selectedObjects.slice();
+              for (let i = 0; i < toRemove.length; i++) {
+                scene.remove(toRemove[i]);
+                disposeObjectResources(toRemove[i]);
+                const idx = objects.indexOf(toRemove[i]);
+                if (idx !== -1) objects.splice(idx, 1);
+              }
+              scene.add(resultMesh);
+              objects.push(resultMesh);
+              selectObject(resultMesh);
+              showStatusToast('Tvary sloučeny (zjednodušené spojení).');
+              return;
+            } catch (fallbackErr) {
+              showStatusToast('Spojení se nezdařilo — původní tvary zůstaly zachovány.');
+              return;
+            }
+          }
+          showStatusToast('Složitý průnik výřezu nešel vyřešit čistě — tvary zůstaly beze změny.');
+        } finally {
+          for (let i = 0; i < itemsToDispose.length; i++) {
+            itemsToDispose[i].dispose();
+          }
+        }
+      }
+
+      btnCombine.onclick = combineSelectedObjects;
+
       document.getElementById('btn-delete').onclick = function () {
-        if (!selected || ignoreModel) return;
-        const toRemove = selected;
-        scene.remove(toRemove);
-        if (toRemove.material) toRemove.material.dispose();
-        const i = objects.indexOf(toRemove);
-        if (i !== -1) objects.splice(i, 1);
+        if (selectedObjects.length === 0 || ignoreModel) return;
+        const toRemove = selectedObjects.slice();
+        for (let i = 0; i < toRemove.length; i++) {
+          const m = toRemove[i];
+          scene.remove(m);
+          disposeObjectResources(m);
+          const idx = objects.indexOf(m);
+          if (idx !== -1) objects.splice(idx, 1);
+        }
+        selectedObjects.length = 0;
         selectObject(objects[objects.length - 1] || null);
       };
 
@@ -907,13 +1754,59 @@
         requestRender();
       };
 
+      function setSelectMode(enabled) {
+        selectMode = Boolean(enabled);
+        if (selectMode && ignoreModel) {
+          ignoreModel = false;
+          btnIgnore.classList.remove('active');
+          document.body.classList.remove('ignore-active');
+          btnIgnore.textContent = 'Ignorovat model';
+        }
+        btnSelectMode.classList.toggle('active', selectMode);
+        document.body.classList.toggle('select-active', selectMode);
+        btnSelectMode.textContent = selectMode ? 'Označit: ZAP' : 'Označit';
+        cancelObjectDrag();
+        cancelSelectGesture();
+        controls.enabled = !selectMode;
+        updateSelectHint();
+        requestRender();
+      }
+
+      function updateSelectHint() {
+        const labels = {
+          finger: 'Režim „Označit“ (Prstem) — tahem přejížděj přes tvary, klepnutím odebereš',
+          pen: 'Režim „Označit“ (Tužkou) — jedním tahem stylusu vyber více tvarů',
+          box: 'Režim „Označit“ (Obdélník) — natáhni rámeček kolem tvarů'
+        };
+        hintSelectEl.textContent = labels[selectMethod] || labels.finger;
+      }
+
+      btnSelectMode.onclick = function () { setSelectMode(!selectMode); };
+      btnExitSelect.onclick = function () { setSelectMode(false); };
+      btnClearSel.onclick = clearSelection;
+
+      document.querySelectorAll('.sel-mode-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          document.querySelectorAll('.sel-mode-btn').forEach(function (b) { b.classList.remove('active'); });
+          btn.classList.add('active');
+          selectMethod = btn.dataset.selMode;
+          cancelSelectGesture();
+          updateSelectHint();
+        });
+      });
+
       btnIgnore.onclick = function () {
         ignoreModel = !ignoreModel;
+        if (ignoreModel && selectMode) {
+          setSelectMode(false);
+        }
         btnIgnore.classList.toggle('active', ignoreModel);
         document.body.classList.toggle('ignore-active', ignoreModel);
         btnIgnore.textContent = ignoreModel ? 'Ignorovat: ZAP' : 'Ignorovat model';
         if (ignoreModel) {
           cancelObjectDrag();
+          cancelSelectGesture();
+          controls.enabled = true;
         }
       };
 
@@ -944,7 +1837,14 @@
       const pointer = new THREE.Vector2();
       let isDraggingObject = false;
       let activeDragPointerId = null;
+      let dragGroupOffsets = [];
+      let dragStartScreen = { x: 0, y: 0 };
+      let dragMaxDist = 0;
+      let dragHitObj = null;
       const activePointers = new Set();
+
+      // Stav pro gesta výběru v režimu "Označit"
+      let selectGesture = null;
 
       function setPointerNDC(clientX, clientY) {
         const rect = renderer.domElement.getBoundingClientRect();
@@ -952,10 +1852,113 @@
         pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
       }
 
+      function raycastAtClientXY(clientX, clientY) {
+        setPointerNDC(clientX, clientY);
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObjects(objects, false);
+        return hits.length > 0 ? hits[0].object : null;
+      }
+
+      function sweepSegmentSelect(x0, y0, x1, y1, strokeAddedSet) {
+        const dx = x1 - x0;
+        const dy = y1 - y0;
+        const dist = Math.hypot(dx, dy);
+        const steps = Math.max(1, Math.min(16, Math.ceil(dist / 12)));
+        for (let i = 1; i <= steps; i++) {
+          const t = i / steps;
+          const hitObj = raycastAtClientXY(x0 + dx * t, y0 + dy * t);
+          if (hitObj && !strokeAddedSet.has(hitObj)) {
+            strokeAddedSet.add(hitObj);
+            addToSelection(hitObj);
+          }
+        }
+      }
+
+      const _projCorner = new THREE.Vector3();
+      function findObjectsInScreenRect(minX, minY, maxX, maxY) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        const w = rect.width;
+        const h = rect.height;
+        const hits = [];
+
+        for (let i = 0; i < objects.length; i++) {
+          const mesh = objects[i];
+          mesh.updateMatrixWorld(true);
+          if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+          const bb = mesh.geometry.boundingBox;
+
+          let objMinX = Infinity;
+          let objMinY = Infinity;
+          let objMaxX = -Infinity;
+          let objMaxY = -Infinity;
+          let anyInFront = false;
+
+          for (let ix = 0; ix < 2; ix++) {
+            const x = ix === 0 ? bb.min.x : bb.max.x;
+            for (let iy = 0; iy < 2; iy++) {
+              const y = iy === 0 ? bb.min.y : bb.max.y;
+              for (let iz = 0; iz < 2; iz++) {
+                const z = iz === 0 ? bb.min.z : bb.max.z;
+                _projCorner.set(x, y, z).applyMatrix4(mesh.matrixWorld).project(camera);
+                if (_projCorner.z > 1) continue;
+                anyInFront = true;
+                const sx = rect.left + (_projCorner.x * 0.5 + 0.5) * w;
+                const sy = rect.top + (-_projCorner.y * 0.5 + 0.5) * h;
+                if (sx < objMinX) objMinX = sx;
+                if (sx > objMaxX) objMaxX = sx;
+                if (sy < objMinY) objMinY = sy;
+                if (sy > objMaxY) objMaxY = sy;
+              }
+            }
+          }
+
+          if (anyInFront && objMaxX >= minX && objMinX <= maxX && objMaxY >= minY && objMinY <= maxY) {
+            hits.push(mesh);
+          }
+        }
+        return hits;
+      }
+
+      function selectObjectsInScreenRect(minX, minY, maxX, maxY) {
+        const hits = findObjectsInScreenRect(minX, minY, maxX, maxY);
+        let addedCount = 0;
+        for (let i = 0; i < hits.length; i++) {
+          if (addToSelection(hits[i])) addedCount++;
+        }
+        return addedCount;
+      }
+
+      function updateBoxPreview(minX, minY, maxX, maxY) {
+        previewObjects.clear();
+        const hits = findObjectsInScreenRect(minX, minY, maxX, maxY);
+        for (let i = 0; i < hits.length; i++) {
+          previewObjects.add(hits[i]);
+        }
+        for (let i = 0; i < objects.length; i++) {
+          refreshObjectAppearance(objects[i]);
+        }
+        requestRender();
+      }
+
+      function cancelSelectGesture() {
+        if (!selectGesture) return;
+        const pid = selectGesture.pointerId;
+        selectGesture = null;
+        previewObjects.clear();
+        selectionRectEl.style.display = 'none';
+        clearStrokeOverlay();
+        syncSelectionUI();
+        if (pid !== null && renderer.domElement.hasPointerCapture && renderer.domElement.hasPointerCapture(pid)) {
+          renderer.domElement.releasePointerCapture(pid);
+        }
+      }
+
       function cancelObjectDrag() {
         if (!isDraggingObject) return;
         isDraggingObject = false;
-        controls.enabled = true;
+        dragGroupOffsets.length = 0;
+        dragHitObj = null;
+        controls.enabled = !selectMode;
         if (activeDragPointerId !== null && renderer.domElement.hasPointerCapture && renderer.domElement.hasPointerCapture(activeDragPointerId)) {
           renderer.domElement.releasePointerCapture(activeDragPointerId);
         }
@@ -965,6 +1968,66 @@
       renderer.domElement.addEventListener('pointerdown', function (e) {
         activePointers.add(e.pointerId);
         requestRender();
+
+        if (e.pointerType === 'pen') {
+          lastPenTime = performance.now();
+        }
+
+        // V režimu "Označit" obsloužíme Prst / Tužku / Obdélník bez otáčení kamery
+        if (selectMode && !ignoreModel) {
+          if (selectMethod === 'pen' && e.pointerType === 'touch') {
+            // Ochrana proti dlani při práci stylusem
+            if (performance.now() - lastPenTime < 2000 || (e.width && e.width > 28)) {
+              return;
+            }
+          }
+          if (selectGesture) return;
+
+          if (renderer.domElement.setPointerCapture) {
+            renderer.domElement.setPointerCapture(e.pointerId);
+          }
+
+          if (selectMethod === 'box') {
+            selectGesture = {
+              mode: 'box',
+              pointerId: e.pointerId,
+              startX: e.clientX,
+              startY: e.clientY,
+              lastX: e.clientX,
+              lastY: e.clientY
+            };
+            selectionRectEl.style.left = e.clientX + 'px';
+            selectionRectEl.style.top = e.clientY + 'px';
+            selectionRectEl.style.width = '0px';
+            selectionRectEl.style.height = '0px';
+            selectionRectEl.style.display = 'block';
+          } else {
+            const addedSet = new Set();
+            const hitObj = raycastAtClientXY(e.clientX, e.clientY);
+            let wasAlreadySelected = false;
+            if (hitObj) {
+              wasAlreadySelected = selectedObjects.indexOf(hitObj) !== -1;
+              if (!wasAlreadySelected) {
+                addToSelection(hitObj);
+                addedSet.add(hitObj);
+              }
+            }
+            selectGesture = {
+              mode: selectMethod,
+              pointerId: e.pointerId,
+              startX: e.clientX,
+              startY: e.clientY,
+              lastX: e.clientX,
+              lastY: e.clientY,
+              movedDist: 0,
+              initialHit: hitObj,
+              initialWasSelected: wasAlreadySelected,
+              strokeAddedSet: addedSet
+            };
+            clearStrokeOverlay();
+          }
+          return;
+        }
 
         // Druhý prst (zoom/posun kamery) okamžitě uvolní případný tah objektu
         if (activePointers.size > 1) {
@@ -979,12 +2042,25 @@
         const hits = raycaster.intersectObjects(objects, false);
         if (hits.length > 0) {
           const hitObj = hits[0].object;
-          selectObject(hitObj);
+          const alreadyInMulti = selectedObjects.length > 1 && selectedObjects.indexOf(hitObj) !== -1;
+          if (!alreadyInMulti) {
+            selectObject(hitObj);
+          }
 
           // Vodorovná rovina v aktuální výšce Y objektu pro plynulé šoupání prstem i mimo podložku
           dragPlane.set(UP_NORMAL, -hitObj.position.y);
           if (raycaster.ray.intersectPlane(dragPlane, dragIntersect)) {
             dragOffset.copy(hitObj.position).sub(dragIntersect);
+            dragGroupOffsets = selectedObjects.map(function (m) {
+              return {
+                mesh: m,
+                dx: m.position.x - hitObj.position.x,
+                dz: m.position.z - hitObj.position.z
+              };
+            });
+            dragStartScreen = { x: e.clientX, y: e.clientY };
+            dragMaxDist = 0;
+            dragHitObj = hitObj;
             isDraggingObject = true;
             activeDragPointerId = e.pointerId;
             controls.enabled = false;
@@ -996,16 +2072,52 @@
       });
 
       renderer.domElement.addEventListener('pointermove', function (e) {
+        if (selectMode && selectGesture && e.pointerId === selectGesture.pointerId) {
+          if (selectGesture.mode === 'box') {
+            selectGesture.lastX = e.clientX;
+            selectGesture.lastY = e.clientY;
+            const minX = Math.min(selectGesture.startX, e.clientX);
+            const minY = Math.min(selectGesture.startY, e.clientY);
+            const w = Math.abs(e.clientX - selectGesture.startX);
+            const h = Math.abs(e.clientY - selectGesture.startY);
+            selectionRectEl.style.left = minX + 'px';
+            selectionRectEl.style.top = minY + 'px';
+            selectionRectEl.style.width = w + 'px';
+            selectionRectEl.style.height = h + 'px';
+            updateBoxPreview(minX, minY, minX + w, minY + h);
+          } else {
+            const segDist = Math.hypot(e.clientX - selectGesture.lastX, e.clientY - selectGesture.lastY);
+            selectGesture.movedDist += segDist;
+
+            strokeCtx.strokeStyle = 'rgba(37, 99, 235, 0.55)';
+            strokeCtx.lineWidth = selectGesture.mode === 'pen' ? 2.5 : 4;
+            strokeCtx.lineCap = 'round';
+            strokeCtx.beginPath();
+            strokeCtx.moveTo(selectGesture.lastX, selectGesture.lastY);
+            strokeCtx.lineTo(e.clientX, e.clientY);
+            strokeCtx.stroke();
+
+            sweepSegmentSelect(selectGesture.lastX, selectGesture.lastY, e.clientX, e.clientY, selectGesture.strokeAddedSet);
+            selectGesture.lastX = e.clientX;
+            selectGesture.lastY = e.clientY;
+          }
+          return;
+        }
+
         if (!isDraggingObject || e.pointerId !== activeDragPointerId || !selected || ignoreModel) return;
+        dragMaxDist = Math.max(dragMaxDist, Math.hypot(e.clientX - dragStartScreen.x, e.clientY - dragStartScreen.y));
         setPointerNDC(e.clientX, e.clientY);
         raycaster.setFromCamera(pointer, camera);
 
         if (raycaster.ray.intersectPlane(dragPlane, dragIntersect)) {
-          const nextX = snapValue(dragIntersect.x + dragOffset.x, posSnap);
-          const nextZ = snapValue(dragIntersect.z + dragOffset.z, posSnap);
+          const anchorX = Math.max(-1000, Math.min(1000, snapValue(dragIntersect.x + dragOffset.x, posSnap)));
+          const anchorZ = Math.max(-1000, Math.min(1000, snapValue(dragIntersect.z + dragOffset.z, posSnap)));
 
-          selected.position.x = Math.max(-1000, Math.min(1000, nextX));
-          selected.position.z = Math.max(-1000, Math.min(1000, nextZ));
+          for (let i = 0; i < dragGroupOffsets.length; i++) {
+            const item = dragGroupOffsets[i];
+            item.mesh.position.x = Math.max(-1000, Math.min(1000, anchorX + item.dx));
+            item.mesh.position.z = Math.max(-1000, Math.min(1000, anchorZ + item.dz));
+          }
           updateDropGuide();
           refreshMetricRows();
           requestRender();
@@ -1014,8 +2126,46 @@
 
       function releaseObjectDrag(e) {
         if (e) activePointers.delete(e.pointerId);
+
+        if (selectMode && selectGesture && (!e || e.pointerId === selectGesture.pointerId)) {
+          const g = selectGesture;
+          selectGesture = null;
+          selectionRectEl.style.display = 'none';
+          clearStrokeOverlay();
+          if (e && renderer.domElement.hasPointerCapture && renderer.domElement.hasPointerCapture(e.pointerId)) {
+            renderer.domElement.releasePointerCapture(e.pointerId);
+          }
+
+          if (g.mode === 'box') {
+            previewObjects.clear();
+            const minX = Math.min(g.startX, g.lastX);
+            const minY = Math.min(g.startY, g.lastY);
+            const maxX = Math.max(g.startX, g.lastX);
+            const maxY = Math.max(g.startY, g.lastY);
+            if (maxX - minX < 6 && maxY - minY < 6) {
+              const hitObj = raycastAtClientXY(g.lastX, g.lastY);
+              if (hitObj) toggleInSelection(hitObj);
+              else syncSelectionUI();
+            } else {
+              selectObjectsInScreenRect(minX, minY, maxX, maxY);
+              syncSelectionUI();
+            }
+          } else {
+            // Krátké klepnutí na již vybraný objekt ho z výběru odebere
+            if (g.movedDist < 7 && g.initialHit && g.initialWasSelected && g.strokeAddedSet.size === 0) {
+              toggleInSelection(g.initialHit);
+            }
+          }
+          return;
+        }
+
         if (e && activeDragPointerId !== null && e.pointerId !== activeDragPointerId) return;
+        const tappedInMulti = isDraggingObject && dragMaxDist < 4 && selectedObjects.length > 1 && dragHitObj;
+        const targetHit = dragHitObj;
         cancelObjectDrag();
+        if (tappedInMulti && targetHit) {
+          selectObject(targetHit);
+        }
       }
 
       renderer.domElement.addEventListener('pointerup', releaseObjectDrag);
@@ -1080,6 +2230,7 @@
         camera.aspect = window.innerWidth / window.innerHeight;
         camera.updateProjectionMatrix();
         renderer.setSize(window.innerWidth, window.innerHeight);
+        resizeStrokeOverlay();
         requestRender();
       });
 
